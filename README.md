@@ -118,6 +118,7 @@ They need `ffmpeg` and no network. GitHub Actions runs the same two commands (`.
 - The score of the director is a set of heuristics written per format; it does not predict how a video performs.
 - A draw can fail: a take that starts with silence or misses its ending is rejected, and you run it again with another seed.
 - Recipe keys and many identifiers are in French.
+- `tools/listen.py` compares pitches in a dense mix: on a `merge` take it confirmed the pitch of 22 melody notes out of 152 (90 attacks detected), so read its counts as a relative measure.
 - On-screen text is in English only.
 - TikTok safe zones are approximations hard coded for 1080x1920.
 - The melodies were chosen as public domain or traditional; check the rules of your country and platform before publishing.
