@@ -1,0 +1,7 @@
+# Overused hooks of this kind of video. The generator refuses a hook that is identical to one of these
+# lines, contains one, or is contained in one. Add your own in <work folder>/blocked-hooks.txt (same format).
+Each ball has only 4 seconds to escape
+Can the ball escape?
+Wait for the end
+Guess how many balls
+Sounds familiar

@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# ./sim <command>: run the generator with the project's virtualenv. `./sim --help` lists the commands.
+D="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+PYTHONPATH="$D${PYTHONPATH:+:$PYTHONPATH}" exec "$D/.venv/bin/python" -W ignore -m sp.cli "$@"

@@ -1,0 +1,7 @@
+numpy
+scipy
+skia-python==144.1
+pillow
+soundfile
+pyloudnorm
+pymunk
