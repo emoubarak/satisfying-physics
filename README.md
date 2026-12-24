@@ -30,23 +30,6 @@ The GIF above (no sound) shows five seconds of two recordings made with `./sim b
 - A check after each render (duration, resolution, loudness, true peak, silence at the start, contact sheet) written to `check.json`.
 - Variants of a video with one or two settings changed, and 16:9 compilations of several videos.
 
-## Scope
-
-- Owns: simulating, directing, rendering and checking the videos, and a journal of what you posted.
-- Does not: post videos, read any platform itself, or use generative AI to make them.
-- Works with the VCSL instruments if downloaded. Without them, the synthesized instruments are used.
-- Works with your own statistics command (`SP_STATS_COMMAND`). Without it, type the numbers into `journal.tsv`.
-- Works with an audio model for `tools/listen_model.py` if `SP_LLM_KEY` is set. Without it, that tool does not run.
-
-## Data sources
-
-External pages checked 2026-12-24.
-
-- Recipes, melodies, blocked hooks, renders and journal: local files.
-- Recorded instruments (optional): `git clone` of [VCSL](https://github.com/sgossner/VCSL), CC0.
-- Post statistics (optional): whatever your command returns. The platform's terms apply to how it collects them.
-- Audio review (optional): the video's sound sent to [OpenRouter](https://openrouter.ai/docs/quickstart) or the URL in `SP_LLM_URL`.
-
 ## Requirements
 
 - Linux (the only system it was run on), Python 3.12, [uv](https://github.com/astral-sh/uv) for the installer
@@ -125,6 +108,23 @@ The journal is `<work folder>/journal.tsv`. The tool reads no platform and posts
 - `.venv/bin/python tools/reference.py <video.mp4>`: a sheet of frames, sound onsets and loudness of any video.
 - `.venv/bin/python tools/listen_model.py <render folder> --model <model>`: asks an audio model what it hears. Optional, needs `SP_LLM_KEY`, billed by your provider.
 - `.venv/bin/python tools/listen.py <render folder>`: checks on the final audio that each melody note is at its time and pitch.
+
+## Scope
+
+- Owns: simulating, directing, rendering and checking the videos, and a journal of what you posted.
+- Does not: post videos, read any platform itself, or use generative AI to make them.
+- Works with the VCSL instruments if downloaded. Without them, the synthesized instruments are used.
+- Works with your own statistics command (`SP_STATS_COMMAND`). Without it, type the numbers into `journal.tsv`.
+- Works with an audio model for `tools/listen_model.py` if `SP_LLM_KEY` is set. Without it, that tool does not run.
+
+## Data sources
+
+External pages checked 2026-12-24.
+
+- Recipes, melodies, blocked hooks, renders and journal: local files.
+- Recorded instruments (optional): `git clone` of [VCSL](https://github.com/sgossner/VCSL), CC0.
+- Post statistics (optional): whatever your command returns. The platform's terms apply to how it collects them.
+- Audio review (optional): the video's sound sent to [OpenRouter](https://openrouter.ai/docs/quickstart) or the URL in `SP_LLM_URL`.
 
 ## Tests
 
