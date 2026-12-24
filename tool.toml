@@ -1,0 +1,6 @@
+name = "satisfying-physics"
+summary = "Vertical satisfying physics videos with a sound on every hit."
+command = "satisfying-physics"
+skill = "skills/satisfying-physics"
+approvals = false
+engine = true

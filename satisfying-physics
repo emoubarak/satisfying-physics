@@ -1,0 +1,78 @@
+#!/usr/bin/env python3
+"""satisfying-physics: vertical "satisfying" physics videos with a sound on every hit, computed on your machine.
+
+  install, uninstall, doctor, config, status   the common verbs
+  anything else                                the generator, same as ./sim: batch, new, direct, render, check,
+                                               variant, compile, formats, samples, publish, stats, analyze
+
+Config: ~/.config/satisfying-physics/config.toml (SATISFYING_PHYSICS_HOME moves the folder,
+SATISFYING_PHYSICS_CONFIG names the file). Videos go to the work folder (SP_HOME, --workdir, `work_folder`).
+`satisfying-physics batch --help` explains a generator verb. There is nothing to serve and no service.
+"""
+import argparse
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT / "sp"))
+import settings  # noqa: E402
+import verbs  # noqa: E402
+
+COMMON = ("install", "uninstall", "doctor", "config", "status")
+DEFAULTS = {**{key: "" for key in settings.KEYS}, "format_weights": {}, "engine": {}}
+TEMPLATE = """# satisfying-physics configuration. Every key is optional; the SP_* variable of the same setting wins.
+# work_folder = ""       # SP_HOME, default ~/satisfying-physics
+# renders = ""           # SP_RENDERS
+# samples = ""           # SP_SAMPLES
+# hook_sources = ""      # SP_HOOK_SOURCES
+# stats_command = ""     # SP_STATS_COMMAND
+# [format_weights]       # SP_FORMAT_WEIGHTS
+# pendulums = 1.0
+# [engine]               # only for tools/listen_model.py; no default
+# type = "openai"
+# base_url = "http://127.0.0.1:8080/v1"
+# model = "my-audio-model"
+# api_key_env = "MY_API_KEY"
+"""
+
+
+def python():
+    venv = ROOT / ".venv" / "bin" / "python"
+    return str(venv) if venv.exists() else sys.executable
+
+
+def checks(cfg):
+    out = [("ok", name, shutil.which(name)) if shutil.which(name) else ("warning", name, "not found: needed to render")
+           for name in ("ffmpeg", "ffprobe")]
+    code = "import skia, numpy, scipy, soundfile, pyloudnorm, pymunk"
+    done = subprocess.run([python(), "-c", code], capture_output=True)
+    out.append(("ok", "python modules", python()) if done.returncode == 0 else
+               ("warning", "python modules", "missing: run ./installer.sh"))
+    return out
+
+
+def shown(cfg):
+    out = {key: os.environ.get(variable) or cfg[key] for key, variable in settings.KEYS.items()}
+    out["engine"] = cfg["engine"]                 # holds the name of the key's variable, never a key
+    return out
+
+
+def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    if argv and argv[0] not in COMMON and argv[0] not in ("-h", "--help"):
+        os.environ["PYTHONPATH"] = os.pathsep.join(p for p in (str(ROOT), os.environ.get("PYTHONPATH")) if p)
+        os.execv(python(), [python(), "-W", "ignore", "-m", "sp.cli", *argv])
+    ap = argparse.ArgumentParser(prog="satisfying-physics", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    verbs.add_common_verbs(ap.add_subparsers(dest="command", required=True))
+    a = ap.parse_args(argv)
+    tool = verbs.Tool("satisfying-physics", str(ROOT / "satisfying-physics"), TEMPLATE, DEFAULTS, {}, (), checks,
+                      None, None, shown)
+    return verbs.run_common_verb(tool, a)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -33,6 +33,10 @@ def _workdir_avant_import(argv):
 
 _workdir_avant_import(sys.argv)
 
+from . import settings  # noqa: E402
+
+settings.apply()                      # config.toml, after --workdir and before the engine computes its paths
+
 import argparse  # noqa: E402
 import json  # noqa: E402
 import random  # noqa: E402

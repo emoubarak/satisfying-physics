@@ -2,18 +2,22 @@
 """Optional and billed by your provider: ask a model that takes audio what it hears in a render, without telling it
 which melody was mixed in (is it recognised, from when, any clicks or harsh sounds?). Nothing calls this for you.
 
-Usage: SP_LLM_KEY=... .venv/bin/python tools/listen_model.py <render folder> --model <audio model>
-       SP_LLM_URL: OpenAI-compatible chat endpoint (default: https://openrouter.ai/api/v1/chat/completions).
+Usage: .venv/bin/python tools/listen_model.py <render folder> [--model <audio model>]
+       The endpoint is the [engine] table of config.toml (type = "openai", base_url, model, api_key_env, and an
+       optional extra_body table of provider fields). SP_LLM_URL (full chat endpoint) and SP_LLM_KEY win over it.
 Output: listen_model.json in the render folder, with the cost when the provider returns it.
 """
 import argparse
 import base64
 import json
-import os
 import subprocess
-import urllib.error
-import urllib.request
+import sys
 from pathlib import Path
+
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent)]
+import engine as llm  # noqa: E402
+
+from sp import settings  # noqa: E402
 
 PROMPT = """This is the soundtrack of a vertical "satisfying physics simulation" video: every collision plays a short
 percussive note. Listen to the whole file and answer in JSON only:
@@ -29,26 +33,25 @@ Do not guess a melody you do not actually hear."""
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("folder")
-    ap.add_argument("--model", required=True)
+    ap.add_argument("--model")
     a = ap.parse_args(argv)
-    key = os.environ.get("SP_LLM_KEY")
-    if not key:
-        raise SystemExit("set SP_LLM_KEY (the request is billed by your provider)")
+    engine = settings.load().get("engine", {})
+    try:
+        url, model, key = llm.resolve(engine, a.model)
+    except llm.EngineError as error:
+        raise SystemExit(f"listen_model: {error}") from error
     d = Path(a.folder)
     # mono 32 kb/s: enough to recognise a tune, and a small request
     mp3 = subprocess.run(["ffmpeg", "-v", "error", "-i", str(d / "video.mp4"), "-vn", "-ac", "1", "-ar", "22050",
                           "-b:a", "32k", "-f", "mp3", "-"], capture_output=True, check=True).stdout
-    body = {"model": a.model, "max_tokens": 2500, "reasoning": {"effort": "low"}, "usage": {"include": True},
+    body = {"model": model, "max_tokens": 2500, **engine.get("extra_body", {}),
             "messages": [{"role": "user", "content": [
                 {"type": "input_audio", "input_audio": {"data": base64.b64encode(mp3).decode(), "format": "mp3"}},
                 {"type": "text", "text": PROMPT}]}]}
-    url = os.environ.get("SP_LLM_URL") or "https://openrouter.ai/api/v1/chat/completions"
-    req = urllib.request.Request(url, data=json.dumps(body).encode(),
-                                 headers={"Authorization": f"Bearer {key}", "Content-Type": "application/json"})
     try:
-        r = json.load(urllib.request.urlopen(req, timeout=180))
-    except urllib.error.HTTPError as e:
-        raise SystemExit(f"the provider refused ({e.code}): {e.read()[:300]!r}")
+        r = llm.send(url, body, key)
+    except llm.EngineError as error:
+        raise SystemExit(f"listen_model: {error}") from error
     choice = r["choices"][0]
     if choice.get("finish_reason") == "length":
         raise SystemExit("answer cut off (finish_reason=length): rejected")
@@ -57,7 +60,7 @@ def main(argv=None):
         answer = json.loads(text[text.index("{"):text.rindex("}") + 1])
     except ValueError:
         answer = {"raw": text}
-    out = {"model": a.model, "answer": answer, "cost_usd": (r.get("usage") or {}).get("cost"),
+    out = {"model": model, "answer": answer, "cost_usd": (r.get("usage") or {}).get("cost"),
            "tokens": (r.get("usage") or {}).get("total_tokens")}
     (d / "listen_model.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     print(json.dumps(out, ensure_ascii=False, indent=1))

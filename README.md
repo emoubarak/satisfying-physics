@@ -30,19 +30,26 @@ The GIF above (no sound) shows five seconds of two recordings made with `./sim b
 - A check after each render (duration, resolution, loudness, true peak, silence at the start, contact sheet) written to `check.json`.
 - Variants of a video with one or two settings changed, and 16:9 compilations of several videos.
 
-## Requirements
+## Install
+
+### Requirements
 
 - Linux (the only system it was run on), Python 3.12, [uv](https://github.com/astral-sh/uv) for the installer
 - `ffmpeg` and `ffprobe` with libx264
 - `git`, only to download the optional recorded instruments
 
-## Install
+### Steps
 
 ```bash
-./installer.sh
+./installer.sh                                    # .venv with the exact versions of uv.lock
+ln -s "$PWD/satisfying-physics" ~/.local/bin/satisfying-physics
+satisfying-physics install                        # writes config.toml; there is no service
+satisfying-physics doctor
 ```
 
-## Usage
+## Use
+
+`satisfying-physics <verb>` does the same as `./sim <verb>`, and adds `install`, `uninstall`, `doctor`, `config`, `status`.
 
 ```bash
 ./sim formats                                  # list the formats, show the work folder
@@ -55,6 +62,10 @@ The GIF above (no sound) shows five seconds of two recordings made with `./sim b
 ```
 
 Videos go to `~/satisfying-physics/renders/<id>/`: `recipe.json`, `recording.pkl.gz`, `audio.wav`, `video.mp4`, `cover.png`, `caption.txt`, `contact_sheet.jpg`, `check.json`.
+
+## Configuration
+
+`~/.config/satisfying-physics/config.toml` (`SATISFYING_PHYSICS_HOME` moves the folder, `SATISFYING_PHYSICS_CONFIG` names the file) holds `work_folder`, `renders`, `samples`, `hook_sources`, `stats_command`, `[format_weights]` and `[engine]`. `--workdir` and the variables below win over it.
 
 | Variable | Effect | Default |
 |---|---|---|
@@ -106,16 +117,13 @@ The journal is `<work folder>/journal.tsv`. The tool reads no platform and posts
 
 - `.venv/bin/python tools/ergonomics.py <video.mp4>`: motion, position of the action, colour and sound density measured on any video.
 - `.venv/bin/python tools/reference.py <video.mp4>`: a sheet of frames, sound onsets and loudness of any video.
-- `.venv/bin/python tools/listen_model.py <render folder> --model <model>`: asks an audio model what it hears. Optional, needs `SP_LLM_KEY`, billed by your provider.
+- `.venv/bin/python tools/listen_model.py <render folder> --model <model>`: asks an audio model what it hears. Optional, needs an `[engine]` of type `openai` that takes audio (`base_url`, `model`, `api_key_env`, optional `extra_body`), or `SP_LLM_URL` and `SP_LLM_KEY`; billed by your provider. There is no default endpoint.
 - `.venv/bin/python tools/listen.py <render folder>`: checks on the final audio that each melody note is at its time and pitch.
 
 ## Scope
 
 - Owns: simulating, directing, rendering and checking the videos, and a journal of what you posted.
 - Does not: post videos, read any platform itself, or use generative AI to make them.
-- Works with the VCSL instruments if downloaded. Without them, the synthesized instruments are used.
-- Works with your own statistics command (`SP_STATS_COMMAND`). Without it, type the numbers into `journal.tsv`.
-- Works with an audio model for `tools/listen_model.py` if `SP_LLM_KEY` is set. Without it, that tool does not run.
 
 ## Data sources
 
@@ -124,13 +132,20 @@ External pages checked 2026-12-24.
 - Recipes, melodies, blocked hooks, renders and journal: local files.
 - Recorded instruments (optional): `git clone` of [VCSL](https://github.com/sgossner/VCSL), CC0.
 - Post statistics (optional): whatever your command returns. The platform's terms apply to how it collects them.
-- Audio review (optional): the video's sound sent to [OpenRouter](https://openrouter.ai/docs/quickstart) or the URL in `SP_LLM_URL`.
+- Audio review (optional): the video's sound sent to the endpoint you configured (`[engine]` or `SP_LLM_URL`).
+
+## Works with
+
+- Works with the VCSL instruments if downloaded; without them, the synthesized instruments are used.
+- Works with your own statistics command (`SP_STATS_COMMAND`) if set; without it, type the numbers into `journal.tsv`.
+- Works with an audio model for `tools/listen_model.py` if `[engine]` or `SP_LLM_URL` is set; without it, that tool does not run.
 
 ## Tests
 
 ```bash
 .venv/bin/python tests/selftest.py        # 54 checks on the engine
 .venv/bin/python tests/selftest_compilation.py  # 5 checks on compilation edge cases
+.venv/bin/python tests/test_cli.py             # common verbs, config, engine setting
 .venv/bin/python tests/test_journal.py          # journal and hook sources
 ```
 
@@ -155,6 +170,6 @@ They need `ffmpeg` and no network. GitHub Actions runs the same commands (`.gith
 - TikTok safe zones are approximations hard coded for 1080x1920.
 - The melodies were chosen as public domain or traditional; check the rules of your country and platform before publishing.
 
-## Licences
+## License
 
 The code is under the MIT licence (`LICENSE`). The TikTok Sans font in `assets/fonts` is under the SIL Open Font License 1.1 (`assets/fonts/OFL.txt`). The optional VCSL samples are CC0 and are not included.
