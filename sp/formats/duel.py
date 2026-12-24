@@ -44,7 +44,7 @@ SUBSTEPS = 6                   # physics substeps per frame (360 per second)
 END_TARGET = 2.8            # KO aimed at D - 2.8 s
 WINDOW = (2.2, 4.0)       # KO accepted between D - 4 and D - 2.2 s (last 10 %, 2 to 4 s from the end)
 Y_NAMES, Y_BAR = 402.0, 420.0
-H_BARRE = 40.0
+BAR_HEIGHT = 40.0
 
 # Weapons: hit capsules in units of the ball radius (x along the weapon from the center, y sideways, w half
 # thickness), rotation speed (rad/s), base damage. Tuned by measurement (30 pairs x 12 seeds): each weapon deals
@@ -263,7 +263,7 @@ class _Fight:
             b["th"] += self.omega(k) * dt * lent
             self._walls(k, b)
         A, B = self.balls
-        n_coups = 0
+        n_blows = 0
         if A["vivant"] and B["vivant"]:
             dx, dy = B["x"] - A["x"], B["y"] - A["y"]
             d = math.hypot(dx, dy) or 1e-6
@@ -355,7 +355,7 @@ class _Fight:
                             f *= CRITICAL[1]
                         base = WEAPONS[self.names_of[att]]["dmg"] * f * (self.m.get("equilibre", 1.0) if att == 1 else 1.0)
                         self.blows.append((self.t, att, vic, base, contact[0], contact[1], f))
-                        n_coups += 1
+                        n_blows += 1
                         # knockback: the victim moves away from the attacker, the attacker slightly backward
                         ex, ey = sgn * nx, sgn * ny            # from the attacker to the victim
                         sp = math.hypot(v_["vx"], v_["vy"]) or 1.0
@@ -374,7 +374,7 @@ class _Fight:
             if b["vivant"]:
                 s = math.hypot(b["vx"], b["vy"]) or 1.0
                 b["vx"], b["vy"] = b["vx"] / s * target, b["vy"] / s * target
-        return n_coups
+        return n_blows
 
     def image(self):
         return [(round(b["x"], 2), round(b["y"], 2), round(b["th"], 4), round(b["taille"], 3), b["vivant"])
@@ -753,20 +753,20 @@ def _bars(c, state, enr, t, i, pal, light):
             bx0 = x1
             sense = -1
         backdrop = R.skia.RRect.MakeRectXY(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * larg), Y_BAR, max(bx0, bx0 + sense * larg),
-                                                            Y_BAR + H_BARRE), 12, 12)
+                                                            Y_BAR + BAR_HEIGHT), 12, 12)
         c.drawRRect(backdrop, _p("#000000" if not light else "#ffffff", 0.55))
         c.save()
         c.clipRRect(backdrop, R.skia.ClipOp.kIntersect, True)
         lg = larg * g / pv
         lh = larg * hp / pv
         if lg > 0:
-            c.drawRect(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * lg), Y_BAR, max(bx0, bx0 + sense * lg), Y_BAR + H_BARRE), _p("#ffffff", 0.9))
+            c.drawRect(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * lg), Y_BAR, max(bx0, bx0 + sense * lg), Y_BAR + BAR_HEIGHT), _p("#ffffff", 0.9))
         low = hp / pv < 0.25 and state["en_jeu"] == 2
         col = colours_of
         if lh > 0:
-            c.drawRect(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * lh), Y_BAR, max(bx0, bx0 + sense * lh), Y_BAR + H_BARRE), _p(col))
+            c.drawRect(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * lh), Y_BAR, max(bx0, bx0 + sense * lh), Y_BAR + BAR_HEIGHT), _p(col))
             if low:                                     # low HP: the bar blinks
-                c.drawRect(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * lh), Y_BAR, max(bx0, bx0 + sense * lh), Y_BAR + H_BARRE),
+                c.drawRect(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * lh), Y_BAR, max(bx0, bx0 + sense * lh), Y_BAR + BAR_HEIGHT),
                            _p("#ffffff", 0.35 * (0.5 + 0.5 * math.sin(t * 18))))
             c.drawRect(R.skia.Rect.MakeLTRB(min(bx0, bx0 + sense * lh), Y_BAR + 4, max(bx0, bx0 + sense * lh), Y_BAR + 12), _p("#ffffff", 0.3))
         c.restore()
@@ -913,7 +913,7 @@ def draw_frame(c, state, ctx):
         x, y, th, ta, alive_i = state["b"][k]
         if not alive_i:
             continue
-        R.ball(c, x, y, Rb, cols[k], glow_fx=not light, reflet=True, outline="#ffffff")     # additive glow: washed out on a light background
+        R.ball(c, x, y, Rb, cols[k], glow_fx=not light, shine=True, outline="#ffffff")     # additive glow: washed out on a light background
         # white flash when it is hit
         for q in range(max(0, jc - 3), jc):
             cp = me["coups"][q]
@@ -1055,7 +1055,7 @@ def family(r):
     return "escalade"
 
 
-INSTRUMENTS_TOUCHE = ["vcsl_marimba", "vcsl_marimba", "marimba", "vcsl_kalimba", "kalimba", "pluck", "vcsl_xylo"]
+STRUCK_INSTRUMENTS = ["vcsl_marimba", "vcsl_marimba", "marimba", "vcsl_kalimba", "kalimba", "pluck", "vcsl_xylo"]
 
 
 def adjust(r, rng):
@@ -1074,7 +1074,7 @@ def adjust(r, rng):
         dispo = list(available())
     except Exception:
         dispo = []
-    ok = [i for i in INSTRUMENTS_TOUCHE if not i.startswith("vcsl_") or i in dispo] or ["marimba"]
+    ok = [i for i in STRUCK_INSTRUMENTS if not i.startswith("vcsl_") or i in dispo] or ["marimba"]
     if s.get("instrument") not in ok:
         s["instrument"] = rng.choice(ok)
     s["instrument_final"] = "glass"
@@ -1097,6 +1097,6 @@ def normalise(r, fixed, rng):
     for key, val in (("declencheurs", []), ("texture", False), ("revelation", False)):
         if f"son.{key}" not in fixed:
             s[key] = val
-    if s.get("instrument") not in INSTRUMENTS_TOUCHE + ["marimba", "kalimba", "glass"]:
-        ok = [i for i in INSTRUMENTS_TOUCHE if not i.startswith("vcsl_")] if "son.instrument" in fixed else INSTRUMENTS_TOUCHE
+    if s.get("instrument") not in STRUCK_INSTRUMENTS + ["marimba", "kalimba", "glass"]:
+        ok = [i for i in STRUCK_INSTRUMENTS if not i.startswith("vcsl_")] if "son.instrument" in fixed else STRUCK_INSTRUMENTS
         s["instrument"] = rng.choice(ok)

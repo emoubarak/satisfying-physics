@@ -8,7 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 os.environ.setdefault("SP_HOME", tempfile.mkdtemp(prefix="sp-tests-"))
 from sp import recipe as RC
 from sp.formats import arena as arena_mod, escape as escape_i, merge as merge_i
-from sp.audio import mix as mixage, synth
+from sp.audio import mix as mixdown, synth
 RESULTS = []
 
 
@@ -54,7 +54,7 @@ ok(e.meta['victoire_t'] is None or e.meta['gagnant'] is not None, f"escape teams
 # 6. notes never stretched beyond 4 s
 from sp.audio import samples as samples_mod
 for ins in (['vcsl_glock'] if 'vcsl_glock' in samples_mod.available() else []) + ['glass', 'cloche']:
-    lmax = max(len(synth.sound(ins, mixage.in_range(m, ins), 0.8)) for m in range(30, 100, 5)) / 48000
+    lmax = max(len(synth.sound(ins, mixdown.in_range(m, ins), 0.8)) for m in range(30, 100, 5)) / 48000
     ok(lmax < 4.0, f"{ins}: longest note {lmax:.1f} s")
 # 7. variants (from a freshly drawn recipe, no render needed)
 p = RC.draw('merge', 8)

@@ -169,7 +169,7 @@ def build(m, duration):
     nh = N - 1
     gap = 2.9 * r
     rp = 6.0
-    segs, pegs, wheels, bacs, bands = [], [], [], [], []
+    segs, pegs, wheels, buckets, bands = [], [], [], [], []
     arcs = []                                     # polylines of the turns (smoothed neighbors)
     style = m.get("trace", "zigzag")
 
@@ -254,7 +254,7 @@ def build(m, duration):
              "y_gate": fy(x_gate), "x_end": x_end, "y_end": fy(x_end), "n": n, "depart": start,
              "porte": [x_gate, fy(x_gate) - 2.7 * r, x_gate, fy(x_gate) - RS - 1],
              "capteur": y_back - RS - 2.8 * r, "prof": 4.4 * r}
-        bacs.append(b)
+        buckets.append(b)
         return b
 
     def funnel_of(y_top, h):
@@ -351,7 +351,7 @@ def build(m, duration):
     y_bottom = finish["y_coupe"] + 2 * r
     seg(X_LEFT - RS, y_top - 400, X_LEFT - RS, y_bottom + 200, "mur", -1)
     seg(X_RIGHT + RS, y_top - 400, X_RIGHT + RS, y_bottom + 200, "mur", -1)
-    return {"r": r, "rp": rp, "N": N, "nh": nh, "segs": segs, "clous": pegs, "roues": wheels, "bacs": bacs,
+    return {"r": r, "rp": rp, "N": N, "nh": nh, "segs": segs, "clous": pegs, "roues": wheels, "bacs": buckets,
             "bandes": bands, "arcs": arcs, "finale": finish, "y_top": y_top, "y_bas": y_bottom, "rangs": ranks}
 
 
@@ -655,7 +655,7 @@ def simulate(recipe, seed, duration=None):
     frames = []
     leaders = []
     x_step = {}
-    hors = []                                     # eliminated, most recent first
+    outside = []                                     # eliminated, most recent first
     for fi in range(n):
         tp = float(tps[fi])
         key_id, rolls, alive_list, wait = {}, {}, [], False
@@ -698,8 +698,8 @@ def simulate(recipe, seed, duration=None):
             if not moves:
                 break
         for e in res["elim"]:
-            if e["tp"] <= tp and e["id"] not in hors:
-                hors.insert(0, e["id"])
+            if e["tp"] <= tp and e["id"] not in outside:
+                outside.insert(0, e["id"])
         head_of = order_of[0] if order_of else None
         leaders.append(head_of)
         # camera
@@ -724,7 +724,7 @@ def simulate(recipe, seed, duration=None):
         raw_cam[fi] = c
         prio[fi] = pr
         # badges: places in order (alive, then eliminated)
-        rank_i = order_of + hors
+        rank_i = order_of + outside
         frames.append({"tp": round(tp, 4), "b": [(i, round(float(P[fi, i, 0]), 1), round(float(P[fi, i, 1]), 1))
                                                  for i in range(N) if not np.isnan(P[fi, i, 0]) and tp < t_elim[i]],
                        "rang_ids": rank_i, "n_viv": len(order_of), "tete": head_of, "en_jeu": len(order_of)})
@@ -1161,7 +1161,7 @@ def draw_frame(c, state, ctx):
         R.trail_len(c, pts, r, col, alpha=0.32)
     for (i, x, y) in state["b"]:
         col = names_of[i][1]
-        R.ball(c, x, y + dy, r, col, glow_fx=True, reflet=True, outline="#000000" if light else None)
+        R.ball(c, x, y + dy, r, col, glow_fx=True, shine=True, outline="#000000" if light else None)
     vt = meta.get("victoire_t")
     gid = meta.get("gagnant_id")
     if head_of is not None and tp >= START:
@@ -1185,7 +1185,7 @@ def draw_frame(c, state, ctx):
             x = e["x"] + (xm - e["x"]) * w_
             y = e["y"] + (ym - e["y"]) * w_ * w_
             sc = 1 - (0.85 if trap == "trou" else 0.3) * w_
-            R.ball(c, x, y + dy, r * sc, col, glow_fx=True, reflet=True)
+            R.ball(c, x, y + dy, r * sc, col, glow_fx=True, shine=True)
         elif tau < 1.2:
             uu = tau - 0.3
             rng = random.Random(e["id"] * 101 + 7)
@@ -1296,7 +1296,7 @@ def family(r):
 
 
 ACC, GAP = 2.5, 0.04                 # texture gap x (1 + 8.3 (1 - p)): ~2.7 sounds/s per instrument at start, 25 at finish
-INSTR_OK = ["vcsl_marimba", "vcsl_marimba", "marimba", "kalimba", "vcsl_kalimba", "vcsl_xylo", "pluck"]
+ALLOWED_INSTRUMENTS = ["vcsl_marimba", "vcsl_marimba", "marimba", "kalimba", "vcsl_kalimba", "vcsl_xylo", "pluck"]
 
 
 def _set_sound(r, rng, fixed=()):
@@ -1314,7 +1314,7 @@ def _set_sound(r, rng, fixed=()):
             dispo = set(available())
         except Exception:
             dispo = set()
-        ok = [i for i in INSTR_OK if not i.startswith("vcsl_") or i in dispo]
+        ok = [i for i in ALLOWED_INSTRUMENTS if not i.startswith("vcsl_") or i in dispo]
         if s.get("instrument") not in ok:
             s["instrument"] = rng.choice(ok)
     s.setdefault("instrument_final", "glass")

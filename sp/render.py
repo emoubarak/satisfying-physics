@@ -83,13 +83,13 @@ def halo(c, x, y, radius_of, hexa, force=1.0):
     c.drawImage(img, x - m, y - m, paint=skia.Paint(BlendMode=skia.BlendMode.kPlus))
 
 
-def ball(c, x, y, r, hexa, glow_fx=True, reflet=True, outline=None):
+def ball(c, x, y, r, hexa, glow_fx=True, shine=True, outline=None):
     if glow_fx:
         halo(c, x, y, r, hexa)
     c.drawCircle(x, y, r, paint_of(hexa))
     if outline:
         c.drawCircle(x, y, r, paint_of(outline, 0.9, stroke=max(1.5, r * 0.12)))
-    if reflet and r > 6:
+    if shine and r > 6:
         c.drawCircle(x - r * 0.32, y - r * 0.35, r * 0.28, paint_of("#ffffff", 0.35))
 
 

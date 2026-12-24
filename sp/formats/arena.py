@@ -325,7 +325,7 @@ def draw_frame(c, state, ctx):
     _ring(c, rec, enr, t)
     for (x, y, r, eq, fig, remaining, out_path) in state["b"]:
         hexa = _colour(rec, eq)
-        R.ball(c, x, y, r, hexa, glow_fx=not fig, reflet=True, outline="#ffffff" if fig and st.get("contour_fige", True) else None)
+        R.ball(c, x, y, r, hexa, glow_fx=not fig, shine=True, outline="#ffffff" if fig and st.get("contour_fige", True) else None)
     # hook
     R.hook(c, rec, y0=250)
     # counters (below the ring, outside the platform caption area)

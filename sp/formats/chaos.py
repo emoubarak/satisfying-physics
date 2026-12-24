@@ -150,7 +150,7 @@ def _start(m, rng):
     return c * math.radians(th1 + rng.uniform(-j, j)), c * math.radians(th2 + rng.uniform(-j, j))
 
 
-def tangent(P, th1, th2, ln_seuil=None, end_of=None, s_max=40.0):
+def tangent(P, th1, th2, ln_threshold=None, end_of=None, s_max=40.0):
     """Base + companion (Benettin method), on the grid (1/120 physical s):
     - ls: ln of the offset (state norm) of a pendulum started at delta = 1 rad, first order;
     - lt: ln of the offset of its tip on screen (px), instantaneous.
@@ -174,7 +174,7 @@ def tangent(P, th1, th2, ln_seuil=None, end_of=None, s_max=40.0):
             ls.append(logscale)
             lt.append(logscale + math.log(max(tip, 1e-300)))
             lmax = max(lmax, lt[-1])
-            if s_break is None and ln_seuil is not None and lmax >= ln_seuil:
+            if s_break is None and ln_threshold is not None and lmax >= ln_threshold:
                 s_break = n * DT
                 if end_of is not None:
                     s_fin = max(s_break, end_of(s_break))
@@ -407,7 +407,7 @@ def simulate(recipe, seed, duration=None):
     n_cable = cable_note(m, instr_c, notes)
     lo, hi = TESS.get(instr, (48, 90))
     bands = _bands(N)
-    bacs = _bins(N)
+    buckets = _bins(N)
     s_sep_tri = np.sort(s_sep)
 
     def leftovers(s):
@@ -457,7 +457,7 @@ def simulate(recipe, seed, duration=None):
         b = int(bands[k])
         evts.append(Event(t, "note", 0.45 + 0.4 * pr, k, pan(b), gy,
                               {"son": instr, "note": notes[b], "gain": round(0.5 + 0.25 * pr, 3), "texture": True}))
-        gates.append((t, int(bacs[k])))
+        gates.append((t, int(buckets[k])))
     # rewind: the same passages replayed backwards, one octave higher (sped-up band)
     cand = []
     for s in cable_times:
@@ -479,7 +479,7 @@ def simulate(recipe, seed, duration=None):
             sound_, g_ = instr, 0.5
         evts.append(Event(t, "note", 0.6, k, pan(max(0, b)), gy,
                               {"son": sound_, "note": int(nt), "gain": g_, "texture": True}))
-        gates.append((t, int(bacs[k]) if k < N else -1))
+        gates.append((t, int(buckets[k]) if k < N else -1))
     # accents: first break-away, start of the rewind, return to the start
     end_s = s_sep[np.isfinite(s_sep)]
     t_break = float(inv_forward(s_sep[0])) if np.isfinite(s_sep[0]) else None
@@ -683,7 +683,7 @@ def draw_frame(c, state, ctx):
         memo["cols"] = [_colour(rec, b / (BIN_COUNT - 1)) for b in range(BIN_COUNT)]
         memo["bacs"] = _bins(N)
         memo["taille_bac"] = np.bincount(memo["bacs"], minlength=BIN_COUNT)
-    cols, bacs = memo["cols"], memo["bacs"]
+    cols, buckets = memo["cols"], memo["bacs"]
     P = meta["P"]
     L1px, L2px = R_PX * P[2] / L_TOT, R_PX * P[3] / L_TOT
     x1, y1, x2, y2 = _pos(state["a"], L1px, L2px)
@@ -697,7 +697,7 @@ def draw_frame(c, state, ctx):
     more = not light
     gx, gy = PIVOT[0], PIVOT[1] + L1px
     # glow: nebula in the color that is breaking away right now (it runs through the gradient during the video)
-    b_front = int(bacs[np.argmax(cable)]) if cable.any() else BIN_COUNT - 1
+    b_front = int(buckets[np.argmax(cable)]) if cable.any() else BIN_COUNT - 1
     if not light:
         col_a = R.colour(cols[b_front], 0.42).toColor()
         sh = R.skia.GradientShader.MakeRadial((PIVOT[0], PIVOT[1] + 40), R_PX + 120,
@@ -717,7 +717,7 @@ def draw_frame(c, state, ctx):
     seq = _sequence_of(enr, i, ph, int(m.get("trainee", 12)))       # past states, newest first
     K = len(seq) - 1
     if K > 0 and len(ind):
-        bounds = _split(bacs[ind])
+        bounds = _split(buckets[ind])
         tips = []
         for a_ in seq:
             _, _, tx, ty = _pos(a_[:, ind], L1px, L2px)
@@ -742,13 +742,13 @@ def draw_frame(c, state, ctx):
         for a_ in seq:
             _, _, tx, ty = _pos(a_[:, N:N + 1], L1px, L2px)
             tr.append((float(tx[0]), float(ty[0])))
-        b_ext = int(bacs[np.argmax(cable)])
+        b_ext = int(buckets[np.argmax(cable)])
         for j in range(Kc):
             a_ = 0.55 * (1 - j / max(1, Kc)) ** 1.3
             c.drawLine(tr[j + 1][0], tr[j + 1][1], tr[j][0], tr[j][1], _painted(cols[b_ext], a_, 7, more))
     # rods and masses of the detached pendulums
     if len(ind):
-        bounds = _split(bacs[ind])
+        bounds = _split(buckets[ind])
         w_t = max(1.1, 2.4 * sc)
         r_m = max(2.6, 5.5 * sc)
         for b in range(BIN_COUNT):
@@ -764,7 +764,7 @@ def draw_frame(c, state, ctx):
                 c.drawPoints(R.skia.Canvas.kPoints_PointMode, _pts(x1[k_], y1[k_]), _painted(cols[b], 0.85, r_m * 1.2))
             c.drawPoints(R.skia.Canvas.kPoints_PointMode, _pts(x2[k_], y2[k_]), _painted(cols[b], 1.0, r_m * 2))
     # the rainbow cable: one layer per color still attached, the next one to leave on the outside
-    layers = sorted(set(bacs[cable].tolist())) if cable.any() else []
+    layers = sorted(set(buckets[cable].tolist())) if cable.any() else []
     if layers:
         R.halo(c, bx2, by2, 16, cols[layers[0]], 0.8)
         R.halo(c, bx1, by1, 12, cols[layers[0]], 0.6)

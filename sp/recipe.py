@@ -217,7 +217,7 @@ def _finalise(r, rng, fixed, parent_hook=None):
     r["texte"]["accroche"] = parent_hook if parent_hook in acc else rng.choice(acc)
 
 
-SUBSTITUTS = {"vcsl_glock": "glass", "vcsl_marimba": "marimba", "vcsl_kalimba": "kalimba", "vcsl_xylo": "marimba"}
+SUBSTITUTES = {"vcsl_glock": "glass", "vcsl_marimba": "marimba", "vcsl_kalimba": "kalimba", "vcsl_xylo": "marimba"}
 
 
 def _without_samples(r, fixed):
@@ -233,7 +233,7 @@ def _without_samples(r, fixed):
             elif isinstance(v, str) and v.startswith("vcsl_") and v not in dispo:
                 if ch in fixed:
                     raise ValueError(f"recorded instrument {v} is not downloaded: run ./sim samples download first")
-                d[k] = SUBSTITUTS.get(v, "marimba")
+                d[k] = SUBSTITUTES.get(v, "marimba")
 
     for key in ("mecanique", "son"):
         if isinstance(r.get(key), dict):

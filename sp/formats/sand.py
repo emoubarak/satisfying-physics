@@ -199,7 +199,7 @@ def _geometry(shape, corners):
 
 def _table(fall=True):
     """For each 2 x 2 block (states 0 empty, 1 sand, 2 wall; cells TL, TR, BL, BR) and a friction bit:
-    where the content of each cell comes from after the step. chute=False: slides only (no avalanche)."""
+    where the content of each cell comes from after the step. fall=False: slides only (no avalanche)."""
     perm = np.zeros((162, 4), np.int64)
     moves = np.zeros(162, bool)
     for fr in range(2):

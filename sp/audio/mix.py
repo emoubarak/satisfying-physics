@@ -118,8 +118,8 @@ def _ir(duration=1.6, seed=7):
     return ir / np.sqrt((ir ** 2).sum(axis=0, keepdims=True))
 
 
-def _pan(x, width=1080.0, ampleur=0.7):
-    p = np.clip((x / width - 0.5) * 2 * ampleur, -1, 1)
+def _pan(x, width=1080.0, pan_amount=0.7):
+    p = np.clip((x / width - 0.5) * 2 * pan_amount, -1, 1)
     a = (p + 1) * np.pi / 4
     return np.cos(a), np.sin(a)
 

@@ -82,7 +82,7 @@ def _base_setup(m, instrument):
     return min(ok, key=lambda b: abs(b + deg[-1] / 2 - (lo + hi) / 2))
 
 
-def instruments_possibles(m):
+def possible_instruments(m):
     return [i for i in dict.fromkeys(PREFERRED) if _base_setup(m, i) is not None]
 
 
@@ -358,7 +358,7 @@ def draw_frame(c, state, ctx):
             R.trail_len(c, pts, rb, cols[k], alpha=0.4)
     for k in range(n):
         x, y = pos[k]
-        R.ball(c, x, y, rb, cols[k], glow_fx=True, reflet=True, outline="#ffffff" if light else None)
+        R.ball(c, x, y, rb, cols[k], glow_fx=True, shine=True, outline="#ffffff" if light else None)
     # finale: glow on all the balls
     if is_done:
         dt = t - gamma
@@ -428,7 +428,7 @@ def _set_sound(r, rng, fixed=()):
     if "son.instrument" in fixed:
         return
     m = r["mecanique"]
-    ok = instruments_possibles(m)
+    ok = possible_instruments(m)
     try:
         from ..audio.samples import available
         dispo = set(available())

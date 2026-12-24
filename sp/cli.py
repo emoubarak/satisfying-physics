@@ -46,7 +46,7 @@ import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 
 from . import config, check as checker, director as director_mod, hooks, journal, recipe as RC, render as renderer  # noqa: E402
-from .audio import samples as samples_mod, mix as mixage  # noqa: E402
+from .audio import samples as samples_mod, mix as mixdown  # noqa: E402
 from .recording import Recording  # noqa: E402
 
 DESCRIPTIONS = {
@@ -116,7 +116,7 @@ def _leading_silence(enr, cfg):
     """Mix the soundtrack in a temporary file and measure the silence at the start, as the check does."""
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "audio.wav"
-        mixage.mix(enr, cfg, wav)
+        mixdown.mix(enr, cfg, wav)
         return checker.leading_silence(wav)
 
 
@@ -167,7 +167,7 @@ def render_one(vid, preview=False):
     enr = Recording.load_saved(_file_of(d, "recording.pkl.gz"))
     mod = RC.module(r["format"])
     t0 = time.time()
-    sound = mixage.mix(enr, r["son"], d / "audio.wav")
+    sound = mixdown.mix(enr, r["son"], d / "audio.wav")
     # the AAC encoder can overshoot by 2 to 3 dB on dense transients: test-encode, lower the limiter if needed
     for _ in range(3):
         peak_db = _aac_peak(d / "audio.wav")
@@ -175,7 +175,7 @@ def render_one(vid, preview=False):
             break
         r["son"]["plafond_db"] = round(float(r["son"].get("plafond_db", -2.0)) - (peak_db + 1.3), 1)
         print(f"[{vid}] AAC test encode peaks at {peak_db} dBFS: limiter ceiling lowered to {r['son']['plafond_db']} dBFS")
-        sound = mixage.mix(enr, r["son"], d / "audio.wav")
+        sound = mixdown.mix(enr, r["son"], d / "audio.wav")
         RC.save(r, d)
     print(f"[{vid}] sound: {sound['sons']} sounds, {sound['lufs']} LUFS ({time.time() - t0:.0f} s)")
     if preview:
