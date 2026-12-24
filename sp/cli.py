@@ -18,7 +18,7 @@ import os
 import sys
 
 
-def _workdir_avant_import(argv):
+def _workdir_before_import(argv):
     """--workdir must be known before the engine modules compute their paths."""
     for k, a in enumerate(argv):
         if a == "--workdir" and k + 1 < len(argv):
@@ -31,7 +31,7 @@ def _workdir_avant_import(argv):
             return
 
 
-_workdir_avant_import(sys.argv)
+_workdir_before_import(sys.argv)
 
 from . import settings  # noqa: E402
 
@@ -45,9 +45,9 @@ import tempfile  # noqa: E402
 import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from . import config, check as controle, director as realisateur, hooks, journal, recipe as RC, render as rendu  # noqa: E402
-from .audio import samples as echantillons, mix as mixage  # noqa: E402
-from .recording import Enregistrement  # noqa: E402
+from . import config, check as checker, director as director_mod, hooks, journal, recipe as RC, render as renderer  # noqa: E402
+from .audio import samples as samples_mod, mix as mixage  # noqa: E402
+from .recording import Recording  # noqa: E402
 
 DESCRIPTIONS = {
     "escape": "a ball escapes a stack of rotating rings, each exit breaks a ring (timer, solo or teams)",
@@ -65,18 +65,18 @@ DESCRIPTIONS = {
 }
 
 
-def _fichier(d, nom):
+def _file_of(d, name_of):
     """A file of a render folder; folders made before version 1.0.0 used French names (enregistrement.pkl.gz)."""
-    anciens = {"recording.pkl.gz": "enregistrement.pkl.gz", "recipe.json": "recette.json", "check.json": "controle.json"}
-    f = Path(d) / nom
-    if not f.exists() and nom in anciens and (Path(d) / anciens[nom]).exists():
-        return Path(d) / anciens[nom]
+    legacy_names = {"recording.pkl.gz": "enregistrement.pkl.gz", "recipe.json": "recette.json", "check.json": "controle.json"}
+    f = Path(d) / name_of
+    if not f.exists() and name_of in legacy_names and (Path(d) / legacy_names[name_of]).exists():
+        return Path(d) / legacy_names[name_of]
     return f
 
 
-def _kv(liste):
+def _kv(list_of):
     out = {}
-    for x in liste or []:
+    for x in list_of or []:
         k, sep, v = x.partition("=")
         if not k or not sep:
             raise SystemExit(f"error: expected axis=value, got {x!r} (example: --fix sound.melody=ode_joie)")
@@ -84,148 +84,148 @@ def _kv(liste):
     return out
 
 
-def cmd_nouveau(a):
+def cmd_new(a):
     ids = []
     for k in range(a.n):
-        graine = a.graine + k if a.graine is not None else random.SystemRandom().randrange(1, 10 ** 6)
-        fmt = a.format or random.Random(graine).choices(
-            RC.FORMATS_ACTIFS, [RC.POIDS_FORMATS.get(f, 1.0) for f in RC.FORMATS_ACTIFS])[0]
-        r = RC.tirer(fmt, graine, fixe=_kv(a.fixe), tester=a.tester)
-        vid = RC.nouvel_id()
+        seed_value = a.seed_value + k if a.seed_value is not None else random.SystemRandom().randrange(1, 10 ** 6)
+        fmt = a.format or random.Random(seed_value).choices(
+            RC.ACTIVE_FORMATS, [RC.FORMAT_WEIGHTS.get(f, 1.0) for f in RC.ACTIVE_FORMATS])[0]
+        r = RC.draw(fmt, seed_value, fixed=_kv(a.fixed), tested=a.tested)
+        vid = RC.new_id()
         r["id"] = vid
-        RC.sauver(r, RC.RENDUS / vid)
+        RC.save(r, RC.RENDERS / vid)
         ids.append(vid)
-        son = r["son"]
-        air = son.get("melodie") if son.get("mode") == "melodie" else son.get("progression") if son.get("mode") == "harmonie" else None
-        print(f"{vid}: {fmt}, {r['duree']} s, \"{r['texte']['accroche']}\", sound {son.get('mode')}"
-              f"{'/' + air if air else ''}/{son['instrument']}, palette {r['style']['palette']}")
+        sound = r["son"]
+        air_t = sound.get("melodie") if sound.get("mode") == "melodie" else sound.get("progression") if sound.get("mode") == "harmonie" else None
+        print(f"{vid}: {fmt}, {r['duree']} s, \"{r['texte']['accroche']}\", sound {sound.get('mode')}"
+              f"{'/' + air_t if air_t else ''}/{sound['instrument']}, palette {r['style']['palette']}")
     return ids
 
 
-def cmd_variante(a):
-    r = RC.variante(RC.charger(RC.RENDUS / a.id), _kv(a.axe))
-    vid = RC.nouvel_id()
+def cmd_variant(a):
+    r = RC.variant(RC.load_saved(RC.RENDERS / a.id), _kv(a.axis))
+    vid = RC.new_id()
     r["id"] = vid
-    RC.sauver(r, RC.RENDUS / vid)
-    print(f"{vid}: variant of {a.id} ({', '.join(a.axe)}), \"{r['texte']['accroche']}\"")
+    RC.save(r, RC.RENDERS / vid)
+    print(f"{vid}: variant of {a.id} ({', '.join(a.axis)}), \"{r['texte']['accroche']}\"")
     print(f"next: ./sim direct {vid} && ./sim render {vid}")
     return [vid]
 
 
-def _silence_debut(enr, cfg):
+def _leading_silence(enr, cfg):
     """Mix the soundtrack in a temporary file and measure the silence at the start, as the check does."""
     with tempfile.TemporaryDirectory() as tmp:
         wav = Path(tmp) / "audio.wav"
-        mixage.mixer(enr, cfg, wav)
-        return controle.debut_silencieux(wav)
+        mixage.mix(enr, cfg, wav)
+        return checker.leading_silence(wav)
 
 
-def realiser_un(vid, n=24, travailleurs=None, essais=3):
+def direct_one(vid, n=24, workers_count=None, attempts=3):
     """Director, then a gate before the (long) image render: the take must make a sound in its first half second.
     A take that fails the gate is replaced by a new set of seeds, up to `essais` times."""
-    d = RC.RENDUS / vid
-    r = RC.charger(d)
-    seuil = getattr(RC.module(r["format"]), "SEUIL", 30.0)
-    for essai in range(1, essais + 1):
-        print(f"[{vid}] director: {r['format']}, {n} seeds per round" + (f" (attempt {essai})" if essai > 1 else ""))
-        enr = realisateur.realiser(r, n=n, dossier=d, travailleurs=travailleurs)
+    d = RC.RENDERS / vid
+    r = RC.load_saved(d)
+    threshold = getattr(RC.module(r["format"]), "THRESHOLD", 30.0)
+    for attempt in range(1, attempts + 1):
+        print(f"[{vid}] director: {r['format']}, {n} seeds per round" + (f" (attempt {attempt})" if attempt > 1 else ""))
+        enr = director_mod.direct_take(r, n=n, folder=d, workers_count=workers_count)
         vt, g = enr.meta.get("victoire_t"), enr.meta.get("gagnant")
         print(f"[{vid}] best take: seed {r['seed']}, score {r['score']}"
               + (f", finale at {vt:.1f} s" if isinstance(vt, (int, float)) else "")
               + (f", winner {g}" if isinstance(g, str) else ""))
-        if r["score"] < seuil:
-            RC.sauver(r, d)
-            print(f"[{vid}] FAILED: best score {r['score']} < {seuil} (the outcome misses its moment). No render. Run "
+        if r["score"] < threshold:
+            RC.save(r, d)
+            print(f"[{vid}] FAILED: best score {r['score']} < {threshold} (the outcome misses its moment). No render. Run "
                   f"the same command again (new seeds), add --seeds 32, or change the mechanics with --fix.")
             return False
-        sil = _silence_debut(enr, r["son"])
+        sil = _leading_silence(enr, r["son"])
         if sil <= 0.45:
-            enr.sauver(d / "recording.pkl.gz")
-            RC.sauver(r, d)
+            enr.save(d / "recording.pkl.gz")
+            RC.save(r, d)
             return True
         print(f"[{vid}] take rejected before rendering: {sil:.2f} s of silence at the start; trying new seeds")
         r["graine_recette"] = int(r.get("graine_recette", 0)) + 7919
-    RC.sauver(r, d)
+    RC.save(r, d)
     print(f"[{vid}] FAILED: every take starts with silence. Draw another recipe (run ./sim batch again).")
     return False
 
 
-def _crete_aac(wav):
+def _aac_peak(wav):
     """True peak (dBFS) of the soundtrack once encoded in AAC 192k, like the final MP4."""
     with tempfile.TemporaryDirectory() as tmp:
         m4a = Path(tmp) / "essai.m4a"
         subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(wav), "-c:a", "aac", "-b:a", "192k", str(m4a)],
                        check=True)
-        return controle.sonie(m4a)[1]
+        return checker.loudness_of(m4a)[1]
 
 
-def rendre_un(vid, apercu=False):
-    d = RC.RENDUS / vid
-    r = RC.charger(d)
-    if not _fichier(d, "recording.pkl.gz").exists():
+def render_one(vid, preview=False):
+    d = RC.RENDERS / vid
+    r = RC.load_saved(d)
+    if not _file_of(d, "recording.pkl.gz").exists():
         raise SystemExit(f"[{vid}] not directed yet: run ./sim direct {vid} first")
-    enr = Enregistrement.charger(_fichier(d, "recording.pkl.gz"))
+    enr = Recording.load_saved(_file_of(d, "recording.pkl.gz"))
     mod = RC.module(r["format"])
     t0 = time.time()
-    son = mixage.mixer(enr, r["son"], d / "audio.wav")
+    sound = mixage.mix(enr, r["son"], d / "audio.wav")
     # the AAC encoder can overshoot by 2 to 3 dB on dense transients: test-encode, lower the limiter if needed
     for _ in range(3):
-        crete = _crete_aac(d / "audio.wav")
-        if crete is None or crete <= -1.0:
+        peak_db = _aac_peak(d / "audio.wav")
+        if peak_db is None or peak_db <= -1.0:
             break
-        r["son"]["plafond_db"] = round(float(r["son"].get("plafond_db", -2.0)) - (crete + 1.3), 1)
-        print(f"[{vid}] AAC test encode peaks at {crete} dBFS: limiter ceiling lowered to {r['son']['plafond_db']} dBFS")
-        son = mixage.mixer(enr, r["son"], d / "audio.wav")
-        RC.sauver(r, d)
-    print(f"[{vid}] sound: {son['sons']} sounds, {son['lufs']} LUFS ({time.time() - t0:.0f} s)")
-    if apercu:
+        r["son"]["plafond_db"] = round(float(r["son"].get("plafond_db", -2.0)) - (peak_db + 1.3), 1)
+        print(f"[{vid}] AAC test encode peaks at {peak_db} dBFS: limiter ceiling lowered to {r['son']['plafond_db']} dBFS")
+        sound = mixage.mix(enr, r["son"], d / "audio.wav")
+        RC.save(r, d)
+    print(f"[{vid}] sound: {sound['sons']} sounds, {sound['lufs']} LUFS ({time.time() - t0:.0f} s)")
+    if preview:
         n = enr.n_frames
         for i in (int(n * 0.02), int(n * 0.5), int(n * 0.93)):
-            rendu.frame_png(enr, r, mod, i, d / f"preview-{i:05d}.png")
+            renderer.frame_png(enr, r, mod, i, d / f"preview-{i:05d}.png")
         print(f"[{vid}] preview frames: {', '.join(sorted(str(p) for p in d.glob('preview-*.png')))}")
         print(f"[{vid}] preview sound: {d / 'audio.wav'}")
         return
     t0 = time.time()
-    rendu.rendre(enr, r, mod, d / "video.mp4", wav=d / "audio.wav")
+    renderer.render_video(enr, r, mod, d / "video.mp4", wav=d / "audio.wav")
     print(f"[{vid}] video: {d / 'video.mp4'} ({time.time() - t0:.0f} s)")
     # cover: the moment of tension 2 s before the finale (otherwise 60 % of the video); the apps let you pick another
     vt = enr.meta.get("victoire_t")
-    iv = int(((vt - 2.0) if vt and vt > 3 else enr.duree * 0.6) * enr.fps)
-    rendu.frame_png(enr, r, mod, min(iv, enr.n_frames - 1), d / "cover.png")
+    iv = int(((vt - 2.0) if vt and vt > 3 else enr.duration * 0.6) * enr.fps)
+    renderer.frame_png(enr, r, mod, min(iv, enr.n_frames - 1), d / "cover.png")
     (d / "caption.txt").write_text(r["legende"] + "\n\n" + " ".join(r["hashtags"]) + "\n")
-    rap = controle.controler(d, d / "video.mp4", enr, son=son)
-    print(f"[{vid}] check: {rap['duration_s']} s, {rap['resolution']}, {rap['lufs']} LUFS, peak {rap['true_peak_dbfs']} dBFS")
-    print(f"[{vid}] issues: {'; '.join(rap['issues']) if rap['issues'] else 'none'}")
-    if rap.get("warnings"):
-        print(f"[{vid}] warnings: {'; '.join(rap['warnings'])}")
+    report_data = checker.check_video(d, d / "video.mp4", enr, sound=sound)
+    print(f"[{vid}] check: {report_data['duration_s']} s, {report_data['resolution']}, {report_data['lufs']} LUFS, peak {report_data['true_peak_dbfs']} dBFS")
+    print(f"[{vid}] issues: {'; '.join(report_data['issues']) if report_data['issues'] else 'none'}")
+    if report_data.get("warnings"):
+        print(f"[{vid}] warnings: {'; '.join(report_data['warnings'])}")
     print(f"[{vid}] files: {d / 'video.mp4'}, {d / 'cover.png'}, {d / 'caption.txt'}, {d / 'contact_sheet.jpg'}, "
           f"{d / 'check.json'}")
 
 
-def cmd_lot(a):
-    ids = cmd_nouveau(a)
-    faits = []
+def cmd_batch(a):
+    ids = cmd_new(a)
+    facts = []
     for vid in ids:
-        if realiser_un(vid, a.seeds, a.workers):
-            rendre_un(vid, apercu=a.apercu)
-            faits.append(vid)
-    print(f"\n{len(faits)} of {len(ids)} video(s) {'previewed' if a.apercu else 'rendered'} in {RC.RENDUS}")
+        if direct_one(vid, a.seeds, a.workers):
+            render_one(vid, preview=a.preview)
+            facts.append(vid)
+    print(f"\n{len(facts)} of {len(ids)} video(s) {'previewed' if a.preview else 'rendered'} in {RC.RENDERS}")
     for v in ids:
-        print(f"  {RC.RENDUS / v}" + ("" if v in faits else "  (not rendered)"))
-    if len(faits) < len(ids):
+        print(f"  {RC.RENDERS / v}" + ("" if v in facts else "  (not rendered)"))
+    if len(facts) < len(ids):
         sys.exit(2)
 
 
 def cmd_compile(a, ap):
     from . import compilation
-    if a.secondes is not None and a.secondes < 1:
+    if a.segment_seconds is not None and a.segment_seconds < 1:
         ap.error("compile: --seconds needs 1 second or more")
-    if a.carte_fin:                                  # nargs="+" takes every word after --end-card, ids included
-        pris = [x for x in a.carte_fin if (RC.RENDUS / x / "video.mp4").exists()]
-        if pris:
-            ap.error(f"compile: {', '.join(pris)} read as end card text: put --end-card after the video ids")
+    if a.end_card_lines:                                  # nargs="+" takes every word after --end-card, ids included
+        taken = [x for x in a.end_card_lines if (RC.RENDERS / x / "video.mp4").exists()]
+        if taken:
+            ap.error(f"compile: {', '.join(taken)} read as end card text: put --end-card after the video ids")
     if a.plan:
-        if a.ids or a.last is not None or a.group != 1 or a.secondes is not None or a.carte_fin is not None:
+        if a.ids or a.last is not None or a.group != 1 or a.segment_seconds is not None or a.end_card_lines is not None:
             ap.error("compile: --plan describes every segment; do not add ids, --last, --group, --seconds or "
                      "--end-card (write them in the plan)")
         plan = Path(a.plan).expanduser().resolve()
@@ -237,18 +237,18 @@ def cmd_compile(a, ap):
         cfg["_base"] = str(plan.parent)                  # relative sources are read from the plan's folder
         if a.fps:
             cfg["fps"] = a.fps
-        if a.serie:
-            cfg["title"] = a.serie
-        out = a.sortie or str(RC.RENDUS / "compilations" / f"{plan.stem}.mp4")
-        info = compilation.compiler_plan(cfg, out)
+        if a.series_title:
+            cfg["title"] = a.series_title
+        out = a.out_path or str(RC.RENDERS / "compilations" / f"{plan.stem}.mp4")
+        info = compilation.build_from_plan(cfg, out)
     else:
         ids = list(a.ids) + (compilation.last_ids(a.last) if a.last is not None else [])
         if not ids:
             ap.error("compile: give video ids, --last N or --plan plan.json")
-        fin = None if a.carte_fin is None else ([] if [x.lower() for x in a.carte_fin] in (["none"], ["aucune"])
-                                               else a.carte_fin)
-        out = a.sortie or str(RC.RENDUS / "compilations" / f"compilation-{ids[0]}-{len(ids)}.mp4")
-        info = compilation.compiler(ids, a.serie, out, group=a.group, seconds=a.secondes, end_card=fin, fps=a.fps)
+        end = None if a.end_card_lines is None else ([] if [x.lower() for x in a.end_card_lines] in (["none"], ["aucune"])
+                                               else a.end_card_lines)
+        out = a.out_path or str(RC.RENDERS / "compilations" / f"compilation-{ids[0]}-{len(ids)}.mp4")
+        info = compilation.build_compilation(ids, a.series_title, out, group=a.group, seconds=a.segment_seconds, end_card=end, fps=a.fps)
     print(f"\ncompilation: {info['output']} ({info['duration_s']} s, {info['lufs']} LUFS, true peak "
           f"{info['true_peak_dbfs']} dBTP)")
     print(f"issues: {'; '.join(info['issues']) if info['issues'] else 'none'}")
@@ -260,11 +260,11 @@ def cmd_compile(a, ap):
 
 
 def cmd_formats(_a):
-    print(f"{len(RC.FORMATS_ACTIFS)} formats (./sim batch --format <name>):")
-    for f in RC.FORMATS_ACTIFS:
+    print(f"{len(RC.ACTIVE_FORMATS)} formats (./sim batch --format <name>):")
+    for f in RC.ACTIVE_FORMATS:
         print(f"  {f:11s} {DESCRIPTIONS.get(f, '')}")
     print(f"\nwork folder: {config.home()}")
-    inst = echantillons.disponibles()
+    inst = samples_mod.available()
     print("recorded instruments: " + (", ".join(inst) if inst else "none (optional: ./sim samples download)"))
 
 
@@ -282,37 +282,37 @@ def main(argv=None):
     ap.add_argument("--version", action="version", version=f"{config.PRODUCT} {config.VERSION}")
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
 
-    def lot_options(p, lot):
-        p.add_argument("--format", type=RC.nom_format, choices=RC.FORMATS_ACTIFS,
+    def batch_options(p, batch_flag):
+        p.add_argument("--format", type=RC.format_name, choices=RC.ACTIVE_FORMATS,
                        help="format (default: drawn at random, all equally likely)")
         p.add_argument("--n", type=int, default=1, help="number of videos (default 1)")
-        p.add_argument("--seed", "--graine", dest="graine", type=int, help="recipe seed, for a reproducible draw")
-        p.add_argument("--fix", "--fixe", dest="fixe", nargs="*", default=[], metavar="AXIS=VALUE",
+        p.add_argument("--seed", "--graine", dest="seed_value", type=int, help="recipe seed, for a reproducible draw")
+        p.add_argument("--fix", "--fixe", dest="fixed", nargs="*", default=[], metavar="AXIS=VALUE",
                        help="impose values, e.g. sound.melody=ode_joie style.palette=ocean duration=65")
-        p.add_argument("--test", "--tester", dest="tester", nargs="*", default=[], metavar="AXIS",
+        p.add_argument("--test", "--tester", dest="tested", nargs="*", default=[], metavar="AXIS",
                        help="major axes you change on purpose (recorded in the recipe)")
-        if lot:
+        if batch_flag:
             p.add_argument("--seeds", type=int, default=24, help="seeds played by the director per round (default 24)")
             p.add_argument("--workers", type=int, default=None, help="parallel director processes (default: up to 8)")
-            p.add_argument("--preview", "--apercu", dest="apercu", action="store_true",
+            p.add_argument("--preview", "--apercu", dest="preview", action="store_true",
                            help="3 PNG frames and the sound instead of the full video (seconds instead of minutes)")
 
     p = sub.add_parser("batch", aliases=["lot"], help="draw, direct, render and check N videos")
-    lot_options(p, True)
+    batch_options(p, True)
     p = sub.add_parser("new", aliases=["nouveau"], help="draw recipes only")
-    lot_options(p, False)
+    batch_options(p, False)
     p = sub.add_parser("direct", aliases=["realiser"], help="play recipes on N seeds and keep the best take")
     p.add_argument("ids", nargs="+")
     p.add_argument("--seeds", type=int, default=24)
     p.add_argument("--workers", type=int, default=None)
     p = sub.add_parser("render", aliases=["rendre"], help="render directed recipes")
     p.add_argument("ids", nargs="+")
-    p.add_argument("--preview", "--apercu", dest="apercu", action="store_true")
+    p.add_argument("--preview", "--apercu", dest="preview", action="store_true")
     p = sub.add_parser("check", aliases=["controler"], help="check rendered videos again (no render)")
     p.add_argument("ids", nargs="+")
     p = sub.add_parser("variant", aliases=["variante"], help="new recipe from a video with one or two axes changed")
     p.add_argument("id")
-    p.add_argument("--axis", "--axe", dest="axe", nargs="+", required=True, metavar="AXIS=VALUE")
+    p.add_argument("--axis", "--axe", dest="axis", nargs="+", required=True, metavar="AXIS=VALUE")
     p = sub.add_parser("compile", aliases=["compil"], help="join videos into a 16:9 YouTube compilation",
                        description="Each video sharp in the centre on a blurred copy of itself (or 2 to 3 side by "
                        "side with --group), its format and hook as title, every segment ending on its finale, sound at "
@@ -322,16 +322,16 @@ def main(argv=None):
     p.add_argument("--last", type=int, default=None, metavar="N", help="the N most recent rendered videos")
     p.add_argument("--group", type=int, choices=[1, 2, 3], default=1,
                    help="videos side by side per segment (default 1: one video on its blurred background)")
-    p.add_argument("--seconds", "--secondes", dest="secondes", type=float, default=None, metavar="S",
+    p.add_argument("--seconds", "--secondes", dest="segment_seconds", type=float, default=None, metavar="S",
                    help="length of each segment, ending on the finale (default: whole videos)")
-    p.add_argument("--end-card", "--carte-fin", dest="carte_fin", nargs="+", default=None, metavar="LINE",
+    p.add_argument("--end-card", "--carte-fin", dest="end_card_lines", nargs="+", default=None, metavar="LINE",
                    help='end card text, one argument per line, after the video ids (default: "Thanks for '
                    'watching!" SUBSCRIBE "for more videos like these"); --end-card none for no end card')
     p.add_argument("--plan", default=None, metavar="JSON", help="a plan file (JSON) describing every segment, see README.md")
     p.add_argument("--fps", type=int, choices=[30, 60], default=None, help="frame rate of the compilation (default 30)")
-    p.add_argument("--title", "--series", "--serie", "--titre", dest="serie", default=None, metavar="TITLE",
+    p.add_argument("--title", "--series", "--serie", "--titre", dest="series_title", default=None, metavar="TITLE",
                    help="compilation title, written in the JSON (not drawn on screen)")
-    p.add_argument("--out", "--sortie", dest="sortie", default=None, metavar="MP4", help="output MP4 path")
+    p.add_argument("--out", "--sortie", dest="out_path", default=None, metavar="MP4", help="output MP4 path")
     sub.add_parser("formats", help="list the formats")
     p = sub.add_parser("samples", help="recorded instruments (VCSL, CC0): status or download")
     p.add_argument("action", nargs="?", choices=["status", "download"], default="status")
@@ -340,35 +340,35 @@ def main(argv=None):
          "variante": "variant", "compil": "compile"}.get(a.cmd, a.cmd)
     try:
         if c == "new":
-            cmd_nouveau(a)
+            cmd_new(a)
         elif c == "batch":
-            cmd_lot(a)
+            cmd_batch(a)
         elif c == "variant":
-            cmd_variante(a)
+            cmd_variant(a)
         elif c == "direct":
             for v in a.ids:
-                realiser_un(v, a.seeds, a.workers)
+                direct_one(v, a.seeds, a.workers)
         elif c == "render":
             for v in a.ids:
-                rendre_un(v, a.apercu)
+                render_one(v, a.preview)
         elif c == "check":
             for v in a.ids:
-                d = RC.RENDUS / v
-                f = _fichier(d, "check.json")
-                ancien = json.loads(f.read_text()) if f.exists() else {}
-                enr = Enregistrement.charger(_fichier(d, "recording.pkl.gz"))
-                rap = controle.controler(d, d / "video.mp4", enr, son=ancien.get("audio") or ancien.get("son"))
-                print(f"[{v}] issues: {rap['issues'] or 'none'}; warnings: {rap.get('warnings') or 'none'}")
+                d = RC.RENDERS / v
+                f = _file_of(d, "check.json")
+                previous = json.loads(f.read_text()) if f.exists() else {}
+                enr = Recording.load_saved(_file_of(d, "recording.pkl.gz"))
+                report_data = checker.check_video(d, d / "video.mp4", enr, sound=previous.get("audio") or previous.get("son"))
+                print(f"[{v}] issues: {report_data['issues'] or 'none'}; warnings: {report_data.get('warnings') or 'none'}")
         elif c == "compile":
             cmd_compile(a, ap)
         elif c == "formats":
             cmd_formats(a)
         elif c == "samples":
-            print(echantillons.telecharger() if a.action == "download" else echantillons.etat())
+            print(samples_mod.download() if a.action == "download" else samples_mod.state())
     except ValueError as x:
         raise SystemExit(f"error: {x}")
     except FileNotFoundError as x:
-        raise SystemExit(f"error: {x} (check the video id: ls {RC.RENDUS})")
+        raise SystemExit(f"error: {x} (check the video id: ls {RC.RENDERS})")
     except subprocess.CalledProcessError as x:
         prog = next((c for c in x.cmd if c in ("ffmpeg", "ffprobe")), "a command") if isinstance(x.cmd, list) else "a command"
         raise SystemExit(f"error: {prog} failed (exit code {x.returncode}); the message above says why")

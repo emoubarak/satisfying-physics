@@ -31,8 +31,8 @@ import textwrap
 from pathlib import Path
 
 from . import recipe as RC
-from .check import sonie
-from .render import POLICE
+from .check import loudness_of
+from .render import FONT_FILE
 
 W, H = 1920, 1080
 FPS = 30
@@ -57,11 +57,11 @@ KEYS = {"titre": "title", "accroche": "hook", "chapitre": "chapter", "duree": "d
         "badge_debut": "badge_start", "badge_duree": "badge_duration"}
 
 
-def _en(d):
+def _in_english(d):
     if isinstance(d, dict):
-        return {KEYS.get(k, k): _en(v) for k, v in d.items()}
+        return {KEYS.get(k, k): _in_english(v) for k, v in d.items()}
     if isinstance(d, list):
-        return [_en(x) for x in d]
+        return [_in_english(x) for x in d]
     return d
 
 
@@ -79,13 +79,13 @@ def _source(src, base=None):
     video.mp4, or a video file."""
     s = str(src)
     p = Path(s).expanduser()
-    cands = [p] + ([Path(base) / p] if base is not None and not p.is_absolute() else []) + [RC.RENDUS / s]
+    cands = [p] + ([Path(base) / p] if base is not None and not p.is_absolute() else []) + [RC.RENDERS / s]
     for c in cands:
         if c.is_dir() and (c / "video.mp4").exists():
             return c / "video.mp4", c
         if c.is_file() and c.suffix.lower() in (".mp4", ".mov", ".mkv", ".webm"):
             return c, None
-    raise FileNotFoundError(f"no rendered video for {s!r}: expected a video id of {RC.RENDUS} whose folder holds "
+    raise FileNotFoundError(f"no rendered video for {s!r}: expected a video id of {RC.RENDERS} whose folder holds "
                             f"video.mp4, a render folder or a video file")
 
 
@@ -106,30 +106,30 @@ def _finale(folder):
     return None
 
 
-def _clip_plan(clips, lengths, finales, asked=None):
+def _clip_plan(clips, lengths, finishes, asked=None):
     """Duration and start of every clip of a segment. Each window ends `after` s (default 2) after its video's finale
     (at the end of the video when the finale is unknown; from `start` when given), so a segment ends on its finale and
     the finales of side-by-side videos land together. The duration is what every clip has before that end, or the
     asked one when shorter. Returns (duration, [start], asked duration was too long)."""
     avail = []
-    for c, length, vt in zip(clips, lengths, finales):
+    for c, length, vt in zip(clips, lengths, finishes):
         if c.get("start") is not None:
             avail.append(length - float(c["start"]))
         else:
             avail.append(min(length, vt + float(c.get("after", 2.0))) if vt is not None else length)
     cap = min(avail)
     duration = round(min(float(asked), cap) if asked else cap, 3)
-    return (duration, [_window(c, duration, length, vt) for c, length, vt in zip(clips, lengths, finales)],
+    return (duration, [_window(c, duration, length, vt) for c, length, vt in zip(clips, lengths, finishes)],
             bool(asked) and float(asked) > cap + 0.01)
 
 
-def _window(clip, duration, length, finale):
+def _window(clip, duration, length, finish):
     """Start (s) of a clip window of `duration` s: ends `after` s (default 2) after the finale, or at the end of the
     video when the finale is unknown; an explicit `start` wins."""
     if clip.get("start") is not None:
         start = float(clip["start"])
     else:
-        end = min(length, finale + float(clip.get("after", 2.0))) if finale is not None else length
+        end = min(length, finish + float(clip.get("after", 2.0))) if finish is not None else length
         start = end - duration
     return round(max(0.0, min(start, length - duration)), 3)
 
@@ -137,10 +137,10 @@ def _window(clip, duration, length, finale):
 def video_title(folder):
     """On-screen title of a rendered video: its format in plain English ("Pendulum wave", "Merge to 1024")."""
     try:
-        r = RC.charger(folder)
+        r = RC.load_saved(folder)
     except (OSError, ValueError):
         return ""
-    fmt = RC.nom_format(r.get("format", ""))
+    fmt = RC.format_name(r.get("format", ""))
     if fmt == "merge" and isinstance((r.get("mecanique") or {}).get("K"), int):
         return f"Merge to {2 ** r['mecanique']['K']}"
     return TITLES.get(fmt, fmt.replace("_", " ").capitalize())
@@ -148,7 +148,7 @@ def video_title(folder):
 
 def video_hook(folder):
     try:
-        return (RC.charger(folder).get("texte") or {}).get("accroche", "")
+        return (RC.load_saved(folder).get("texte") or {}).get("accroche", "")
     except (OSError, ValueError):
         return ""
 
@@ -159,7 +159,7 @@ def video_hook(folder):
 
 def _font(size, weight="Black"):
     from PIL import ImageFont
-    f = ImageFont.truetype(POLICE, int(size))
+    f = ImageFont.truetype(FONT_FILE, int(size))
     try:
         f.set_variation_by_name(weight)
     except (OSError, ValueError):
@@ -352,17 +352,17 @@ def _segment(seg, k, cfg, folder):
         srcs.append((mp4, d, length, has_audio))
     if not srcs[featured][3]:
         raise ValueError(f"{srcs[featured][0]} has no sound track")
-    finales = [_finale(d) for _, d, _, _ in srcs]
+    finishes = [_finale(d) for _, d, _, _ in srcs]
     asked = float(seg.get("duration") or 0) or None
     if asked is not None and asked < 1:
         raise ValueError(f"segment {k + 1}: duration {asked} s (1 s at least)")
-    duration, starts, cut = _clip_plan(clips, [s[2] for s in srcs], finales, asked)
+    duration, starts, cut = _clip_plan(clips, [s[2] for s in srcs], finishes, asked)
     if duration < 1:
         raise ValueError(f"segment {k + 1}: less than 1 s of video before the finale (check the clip starts)")
     if cut:
         print(f"segment {k + 1}: {asked} s asked, {duration:.1f} s available up to the finale: {duration:.1f} s used")
     inputs, used = [], []
-    for (mp4, d, _, _), start, vt in zip(srcs, starts, finales):
+    for (mp4, d, _, _), start, vt in zip(srcs, starts, finishes):
         inputs += ["-ss", f"{start}", "-t", f"{duration}", "-i", str(mp4)]
         used.append({"src": str(d or mp4), "from_s": start, "finale_s": round(vt, 2) if vt is not None else None})
     layer = folder / f"layer{k:02d}.png"
@@ -416,7 +416,7 @@ def _segment(seg, k, cfg, folder):
 def _master(src, out, target):
     """Final sound: -14 LUFS integrated, true peak under -1.5 dBTP (two-pass loudnorm; gain and limiter when the
     linear correction cannot reach the target), AAC 320k, picture copied, moov atom first for streaming."""
-    enc = ["-map", "0:v", "-map", "0:a", "-shortest", "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", "320k",
+    encoder_proc = ["-map", "0:v", "-map", "0:a", "-shortest", "-c:v", "copy", "-ar", "48000", "-c:a", "aac", "-b:a", "320k",
            "-movflags", "+faststart"]
     e = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(src), "-af",
                         f"loudnorm=I={target}:TP=-1.5:LRA=11:print_format=json", "-f", "null", "-"],
@@ -425,14 +425,14 @@ def _master(src, out, target):
         af = _loudnorm_filter(_loudnorm_json(e), target)
     except ValueError:
         af = "anull"
-    subprocess.run([*NICE, "ffmpeg", "-y", "-v", "error", "-i", str(src), "-af", af, *enc, str(out)], check=True)
-    lufs, peak = sonie(out)
+    subprocess.run([*NICE, "ffmpeg", "-y", "-v", "error", "-i", str(src), "-af", af, *encoder_proc, str(out)], check=True)
+    lufs, peak = loudness_of(out)
     if lufs is not None and (abs(lufs - target) > 0.5 or (peak is not None and peak > -1.0)):
-        gain = target - (sonie(src)[0] or target)
+        gain = target - (loudness_of(src)[0] or target)
         for _ in range(2):
             af = f"volume={gain:.2f}dB,alimiter=limit={10 ** (-2.0 / 20):.4f}:level=disabled:attack=5:release=50"
-            subprocess.run([*NICE, "ffmpeg", "-y", "-v", "error", "-i", str(src), "-af", af, *enc, str(out)], check=True)
-            lufs, peak = sonie(out)
+            subprocess.run([*NICE, "ffmpeg", "-y", "-v", "error", "-i", str(src), "-af", af, *encoder_proc, str(out)], check=True)
+            lufs, peak = loudness_of(out)
             if lufs is None or abs(lufs - target) <= 0.5:
                 break
             gain += target - lufs                # the limiter ate some level: catch up once
@@ -473,9 +473,9 @@ def _chapter_names(segs):
     return names
 
 
-def compiler_plan(cfg, out, info_extra=None):
+def build_from_plan(cfg, out, info_extra=None):
     """Build the compilation described by a plan (dict, keys in English or French) into `out` (MP4)."""
-    cfg = _en(cfg)
+    cfg = _in_english(cfg)
     segs = cfg.get("segments") or []
     if not isinstance(segs, list) or not segs or any(not isinstance(s, dict) or not s.get("clips") for s in segs):
         raise ValueError("the plan needs \"segments\": a list of segments, each with \"clips\" (1 to 3)")
@@ -606,15 +606,15 @@ def plan_from_ids(ids, group=1, seconds=None, end_card=None, title=None, fps=Non
     return cfg
 
 
-def compiler(ids, title, out, group=1, seconds=None, end_card=None, fps=None):
+def build_compilation(ids, title, out, group=1, seconds=None, end_card=None, fps=None):
     """./sim compile <ids>: see plan_from_ids."""
     cfg = plan_from_ids(ids, group=group, seconds=seconds, end_card=end_card, title=title, fps=fps)
-    return compiler_plan(cfg, out, info_extra={"episodes": list(ids)})
+    return build_from_plan(cfg, out, info_extra={"episodes": list(ids)})
 
 
 def last_ids(n):
     """The n most recent rendered videos of the work folder (oldest first)."""
     if int(n) < 1:
         raise ValueError("--last needs a number of videos (1 or more)")
-    vids = sorted(p.name for p in RC.RENDUS.glob("*") if p.is_dir() and (p / "video.mp4").exists())
+    vids = sorted(p.name for p in RC.RENDERS.glob("*") if p.is_dir() and (p / "video.mp4").exists())
     return vids[-int(n):]

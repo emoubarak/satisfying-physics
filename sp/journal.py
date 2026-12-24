@@ -75,7 +75,7 @@ def read():
         rows = [{ENGINE_COLS.get(k, k): v for k, v in row.items()} for row in csv.DictReader(f, delimiter="\t")]
     for row in rows:   # French and English format names are the same format
         if row.get("format"):
-            row["format"] = RC.nom_format(row["format"])
+            row["format"] = RC.format_name(row["format"])
     return rows
 
 
@@ -88,20 +88,20 @@ def write(rows):
 
 def publish(vid, url, posted=None):
     """Add (or update) a posted video. Publishing again to fix the URL keeps its numbers."""
-    r = RC.charger(RC.RENDUS / vid)
+    r = RC.load_saved(RC.RENDERS / vid)
     rows = read()
     old = next((x for x in rows if x["id"] == vid), {})
     rows = [x for x in rows if x["id"] != vid]
-    mode = RC.lire(r, "son.mode", "")
+    mode = RC.read_path(r, "son.mode", "")
     rows.append({
         **{k: old.get(k, "") for k in (*NUMBERS, "date_releve", "retention_moy_s", "pct_fin", "notes")},
-        "id": vid, "date_post": posted or date.today().isoformat(), "url": url, "format": RC.nom_format(r["format"]),
+        "id": vid, "date_post": posted or date.today().isoformat(), "url": url, "format": RC.format_name(r["format"]),
         "axes_testes": ",".join(r.get("axes_testes", [])), "duree": r["duree"],
-        "issue": RC.lire(r, "mecanique.issue", ""), "balles": RC.lire(r, "mecanique.balles", ""), "son_mode": mode,
-        "melodie": RC.lire(r, "son.melodie" if mode == "melodie" else "son.progression", ""),
-        "instrument": RC.lire(r, "son.instrument", ""), "teaser": RC.lire(r, "son.teaser", 0) or 0,
-        "regle": RC.lire(r, "mecanique.regle", ""), "texte_style": RC.lire(r, "texte.style", ""),
-        "palette": RC.lire(r, "style.palette", ""), "accroche": r["texte"]["accroche"],
+        "issue": RC.read_path(r, "mecanique.issue", ""), "balles": RC.read_path(r, "mecanique.balles", ""), "son_mode": mode,
+        "melodie": RC.read_path(r, "son.melodie" if mode == "melodie" else "son.progression", ""),
+        "instrument": RC.read_path(r, "son.instrument", ""), "teaser": RC.read_path(r, "son.teaser", 0) or 0,
+        "regle": RC.read_path(r, "mecanique.regle", ""), "texte_style": RC.read_path(r, "texte.style", ""),
+        "palette": RC.read_path(r, "style.palette", ""), "accroche": r["texte"]["accroche"],
     })
     write(rows)
     return rows[-1]
@@ -153,7 +153,7 @@ def _engagement(row):
             + 2 * float(row.get("commentaires") or 0) + float(row.get("likes") or 0)) / v
 
 
-def analyse(min_n=5):
+def analyze(min_n=5):
     rows = [x for x in read() if x.get("vues") and float(x["vues"]) > 0]
     if not rows:
         return "nothing to analyse: publish videos, then `./sim stats`"
@@ -195,4 +195,4 @@ def main(argv):
         row = publish(a.id, a.url, a.date)
         print(f"{row['id']} -> {row['url']} ({path()})")
     else:
-        print(stats() if c == "stats" else analyse())
+        print(stats() if c == "stats" else analyze())

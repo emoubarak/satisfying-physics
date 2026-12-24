@@ -24,26 +24,26 @@ import math
 
 import numpy as np
 
-from ..recording import Enregistrement, Evenement
+from ..recording import Recording, Event
 from .. import render as R
 from ..style import PALETTES, hue
 
-NOM = "metronomes"
-SEUIL = 30.0
+NAME_LABEL = "metronomes"
+THRESHOLD = 30.0
 HASHTAGS = ["#metronome", "#synchronization"]
 
-GRILLES = [(4, 4), (4, 5), (5, 5), (5, 6), (6, 6), (6, 7), (7, 7)]   # (columns, rows)
-SOUS_PAS = 10
-FENETRE_V = (0.945, 0.965)        # r passes 0.98 in this part of the video: full score (short ending)
-GROUPE = 0.015                    # ticks within 15 ms: a single event
-ECART_SON = 0.045                 # at most one sound event every 45 ms (~22 per second)
+GRIDS = [(4, 4), (4, 5), (5, 5), (5, 6), (6, 6), (6, 7), (7, 7)]   # (columns, rows)
+SUB_STEP = 10
+WINDOW_V = (0.945, 0.965)        # r passes 0.98 in this part of the video: full score (short ending)
+GROUP = 0.015                    # ticks within 15 ms: a single event
+SOUND_GAP = 0.045                 # at most one sound event every 45 ms (~22 per second)
 
 
-def espace(rng):
-    cols, rangs = rng.choice(GRILLES)
-    tic = rng.choice(["clic", "clic", "bois"])
+def design_space(rng):
+    cols, ranks = rng.choice(GRIDS)
+    tick = rng.choice(["clic", "clic", "bois"])
     return {
-        "colonnes": cols, "rangees": rangs,
+        "colonnes": cols, "rangees": ranks,
         "dispersion": rng.choice([0.018, 0.025, 0.032, 0.04]),   # relative std dev of the natural frequencies
         "bpm": rng.choice([100, 108, 120, 132, 144, 160]),         # ticks per minute (one tick at each end)
         "montee": rng.choice([1.2, 1.6, 2.0]),                     # exponent p of the coupling ramp-up
@@ -53,70 +53,70 @@ def espace(rng):
         "amplitude": rng.choice([26, 29, 32]),                     # degrees
         "deplacement": rng.choice([12, 16, 20]),                   # board displacement in px at r = 1
         "corps": rng.choice(["bois", "couleurs", "uni"]),
-        "tic": tic,
-        "note_base": rng.choice([76, 79]) if tic == "clic" else rng.choice([67, 72]),
+        "tic": tick,
+        "note_base": rng.choice([76, 79]) if tick == "clic" else rng.choice([67, 72]),
     }
 
 
-def _k98(dw, cible=0.98):
+def _k98(dw, target=0.98):
     """Coupling for which the locked state has r = cible (target): r = mean sqrt(1 − (Δωi / (K r))²)."""
-    a = float(np.max(np.abs(dw))) / cible * 1.0001
+    a = float(np.max(np.abs(dw))) / target * 1.0001
     if a <= 0:
         return 1e-3
 
     def r_de(K):
-        x = dw / (K * cible)
+        x = dw / (K * target)
         return float(np.mean(np.sqrt(np.clip(1 - x * x, 0, 1))))
 
     lo, hi = a, a * 60
     for _ in range(60):
         mid = (lo + hi) / 2
-        if r_de(mid) >= cible:
+        if r_de(mid) >= target:
             hi = mid
         else:
             lo = mid
     return hi
 
 
-def geometrie(m):
+def geometry(m):
     """Position (x, y of the foot), scale and note of each metronome; outline of the board. Row 0 = at the back
     (at the top, smaller: perspective), last row = in front."""
-    cols, rangs = m["colonnes"], m["rangees"]
-    Y_HAUT, Y_BAS = 440.0, 1325.0
+    cols, ranks = m["colonnes"], m["rangees"]
+    Y_TOP_EDGE, Y_BOTTOM = 440.0, 1325.0
     larg = 680.0                                         # front row: board x 160-920 (platform buttons > 940)
     cell = larg / cols
-    s = [0.8 + 0.2 * k / max(1, rangs - 1) for k in range(rangs)]
-    h = min(0.78 * cell, (Y_BAS - Y_HAUT) / (1.32 * s[0] + 1.38 * sum(s[1:])))
-    pas = min(1.9, (Y_BAS - Y_HAUT - 1.32 * s[0] * h) / (h * sum(s[1:]))) if rangs > 1 else 1.38   # deep board
+    s = [0.8 + 0.2 * k / max(1, ranks - 1) for k in range(ranks)]
+    h = min(0.78 * cell, (Y_BOTTOM - Y_TOP_EDGE) / (1.32 * s[0] + 1.38 * sum(s[1:])))
+    step = min(1.9, (Y_BOTTOM - Y_TOP_EDGE - 1.32 * s[0] * h) / (h * sum(s[1:]))) if ranks > 1 else 1.38   # deep board
     ys = []
-    y = Y_BAS
-    for k in range(rangs - 1, -1, -1):
+    y = Y_BOTTOM
+    for k in range(ranks - 1, -1, -1):
         ys.append(y)
         if k > 0:
-            y -= pas * h * s[k]
+            y -= step * h * s[k]
     ys = ys[::-1]
-    haut = ys[0] - 1.32 * h * s[0]
-    decal = (Y_HAUT - haut) / 2                          # centers the block in the area
-    ys = [y + decal for y in ys]
-    from ..audio.melodies import gamme_pentatonique
-    g = gamme_pentatonique(m["note_base"], 1)            # 6 notes over one octave: small range, no dissonance
+    high = ys[0] - 1.32 * h * s[0]
+    shift_by = (Y_TOP_EDGE - high) / 2                          # centers the block in the area
+    ys = [y + shift_by for y in ys]
+    from ..audio.melodies import pentatonic_scale
+    g = pentatonic_scale(m["note_base"], 1)            # 6 notes over one octave: small range, no dissonance
     pos = []
-    for k in range(rangs):
+    for k in range(ranks):
         for j in range(cols):
             x = 540 + (j - (cols - 1) / 2) * cell * s[k]
             pos.append((x, ys[k], h * s[k], g[(j + 2 * k) % len(g)], j, k))
-    marge = min(0.35 * cell, 40.0)
-    planche = {"y_fond": ys[0] - 0.55 * h * s[0], "y_devant": ys[-1] + 0.25 * h,
-               "l_fond": (larg / 2 + marge) * (s[0] - 0.04), "l_devant": larg / 2 + marge, "ep": 26.0}
-    return {"pos": pos, "h": h, "cell": cell, "planche": planche}
+    margin = min(0.35 * cell, 40.0)
+    contact_board = {"y_fond": ys[0] - 0.55 * h * s[0], "y_devant": ys[-1] + 0.25 * h,
+               "l_fond": (larg / 2 + margin) * (s[0] - 0.04), "l_devant": larg / 2 + margin, "ep": 26.0}
+    return {"pos": pos, "h": h, "cell": cell, "planche": contact_board}
 
 
-def simuler(recette, seed, duree=None):
-    m = recette["mecanique"]
-    fps = recette.get("fps", 60)
-    duree = duree or recette["duree"]
+def simulate(recipe, seed, duration=None):
+    m = recipe["mecanique"]
+    fps = recipe.get("fps", 60)
+    duration = duration or recipe["duree"]
     rng = np.random.default_rng(seed)
-    geo = geometrie(m)
+    geo = geometry(m)
     N = len(geo["pos"])
     w0 = math.pi * m["bpm"] / 60.0
     d = np.clip(rng.normal(0, m["dispersion"], N), -2.5 * m["dispersion"], 2.5 * m["dispersion"])
@@ -127,16 +127,16 @@ def simuler(recette, seed, duree=None):
     # K grows as a power of t up to mult · K98 at t_b (partial sync, never 0.98: r ~ 0.93 at most in the locked
     # state), then runs away (x verrou over 3 s): r passes 0.98 about 2 s later. The runaway starts at t_b, or a
     # bit earlier if the gauge already reaches 90 % (no "almost synced" plateau).
-    t_b = (m["cible"] - 0.04) * duree
-    t_b0 = t_b - 0.03 * duree
-    p, mult, verrou = m["montee"], m["mult"], m.get("verrou", 5.0)
-    dt = 1.0 / (fps * SOUS_PAS)
+    t_b = (m["cible"] - 0.04) * duration
+    t_b0 = t_b - 0.03 * duration
+    p, mult, lock = m["montee"], m["mult"], m.get("verrou", 5.0)
+    dt = 1.0 / (fps * SUB_STEP)
 
     def f(x, k):
         S, C = np.sin(x).mean(), np.cos(x).mean()
         return w + k * (S * np.cos(x) - C * np.sin(x))
 
-    n_fr = int(round(duree * fps))
+    n_fr = int(round(duration * fps))
     TH = np.empty((n_fr, N), dtype=np.float32)
     rs = np.empty(n_fr)
     dxs = np.empty(n_fr)
@@ -147,9 +147,9 @@ def simuler(recette, seed, duree=None):
     ra = abs(np.exp(1j * th).mean())
     a_r = 1.0 / (fps * 0.5)
     a_z = 1.0 / (fps * 1.0)
-    tics = []                                             # (t, i, side)
+    ticks = []                                             # (t, i, side)
     t = 0.0
-    loin_ts = None
+    far_ts = None
     tv = ts = None                                        # r > 0.98; start of the runaway
     k_ts = 0.0
 
@@ -157,23 +157,23 @@ def simuler(recette, seed, duree=None):
         if ts is None:
             return mult * K98 * (max(0.0, tt) / t_b) ** p
         u = min(1.0, max(0.0, (tt - ts) / 3.0))
-        return k_ts * (1 + (verrou - 1) * u * u * (3 - 2 * u))
+        return k_ts * (1 + (lock - 1) * u * u * (3 - 2 * u))
 
     for fr in range(n_fr):
-        for _ in range(SOUS_PAS):
+        for _ in range(SUB_STEP):
             ka, kb, kd = k_de(t), k_de(t + dt / 2), k_de(t + dt)
             k1 = f(th, ka)
             k2 = f(th + dt / 2 * k1, kb)
             k3 = f(th + dt / 2 * k2, kb)
             k4 = f(th + dt * k3, kd)
-            nouv = th + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+            fresh = th + dt / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
             u0 = (th - math.pi / 2) / math.pi
-            u1 = (nouv - math.pi / 2) / math.pi
+            u1 = (fresh - math.pi / 2) / math.pi
             f0, f1 = np.floor(u0), np.floor(u1)
             for i in np.nonzero(f1 > f0)[0]:
                 fr_ = (f1[i] - u0[i]) / max(1e-12, u1[i] - u0[i])
-                tics.append((t + fr_ * dt, int(i), 1 if int(f1[i]) % 2 == 0 else -1))
-            th = nouv
+                ticks.append((t + fr_ * dt, int(i), 1 if int(f1[i]) % 2 == 0 else -1))
+            th = fresh
             t += dt
             if tv is None and abs(np.exp(1j * th).mean()) >= 0.98:
                 tv = t
@@ -187,91 +187,91 @@ def simuler(recette, seed, duree=None):
         if ts is None and ((ra >= 0.9 and t >= t_b0) or t >= t_b):
             ts, k_ts = t, k_de(t)
             dev = np.angle(np.exp(1j * (th - psi)))
-            loin_ts = int(np.sum(np.abs(dev) > 0.6))     # stragglers at the moment of the runaway
+            far_ts = int(np.sum(np.abs(dev) > 0.6))     # stragglers at the moment of the runaway
         TH[fr] = np.mod(th, math.tau)
         Z[fr] = z
         rs[fr] = r
         Ks[fr] = k_de(t) / K98
         dxs[fr] = -m["deplacement"] * float(np.sin(th).mean())
     frames = [{"th": TH[i], "z": Z[i], "dx": float(dxs[i]), "r": float(r_aff[i]), "en_jeu": 0} for i in range(n_fr)]
-    evts, battements = _evenements(tics, geo, m, N)
+    evts, beats = _events_of(ticks, geo, m, N)
     vt = tv
     if vt is not None:
         g = [m["note_base"] - 12, m["note_base"] - 5, m["note_base"], m["note_base"] + 4, m["note_base"] + 7]
-        evts.append(Evenement(vt + 0.02, "victoire", 1.0, 0, 540, 900, {"notes": g}))
+        evts.append(Event(vt + 0.02, "victoire", 1.0, 0, 540, 900, {"notes": g}))
     evts.sort(key=lambda e: e.t)
     # measurements for score() and corriger() (which only receives a light recording: everything goes in meta)
     q = lambda fr_: float(r_aff[min(n_fr - 1, int(fr_ * n_fr))])
     i90 = int(np.argmax(r_aff >= 0.9)) if np.any(r_aff >= 0.9) else None
     iv = int(vt * fps) if vt is not None else None
     meta = {"victoire_t": vt, "seed": seed, "N": N, "K98": K98, "w0": w0,
-            "frac_v": (vt / duree) if vt is not None else None,
+            "frac_v": (vt / duration) if vt is not None else None,
             "r_debut": float(rs[: int(5 * fps)].mean()), "r25": q(0.25), "r50": q(0.5), "r75": q(0.75),
             "r_max": float(rs.max()),
             "t90": (i90 + 1) / fps if i90 is not None else None, "t_emballe": ts, "k_max": float(Ks.max()),
             "r_min_apres": float(rs[min(n_fr - 1, iv + fps):].min()) if iv is not None and iv + fps < n_fr else None,
-            "battements": battements, "tics": len(tics), "r85": q(0.85), "loin_emballe": loin_ts,
-            "chute": _chute(r_aff)}
-    return Enregistrement(fps, duree, frames, evts, meta)
+            "battements": beats, "tics": len(ticks), "r85": q(0.85), "loin_emballe": far_ts,
+            "chute": _fall(r_aff)}
+    return Recording(fps, duration, frames, evts, meta)
 
 
-def _chute(r_aff):
+def _fall(r_aff):
     """Largest drop of the gauge after it first reaches 60 % (a sync that comes undone is incoherent)."""
     i = int(np.argmax(r_aff >= 0.6)) if np.any(r_aff >= 0.6) else None
     if i is None:
         return 0.0
-    haut = np.maximum.accumulate(r_aff[i:])
-    return float((haut - r_aff[i:]).max())
+    high = np.maximum.accumulate(r_aff[i:])
+    return float((high - r_aff[i:]).max())
 
 
-def _evenements(tics, geo, m, N):
+def _events_of(ticks, geo, m, N):
     """Ticks -> sound events: groups of 15 ms, then a single event per 45 ms window (the biggest group absorbs
     its neighbors). Also returns the strong beats (t, share) for the drawing."""
-    tics.sort()
-    groupes = []                                          # [t, [indexes]]
-    for (t, i, cote) in tics:
-        if groupes and t - groupes[-1][0] < GROUPE:
-            groupes[-1][1].append(i)
+    ticks.sort()
+    groups = []                                          # [t, [indexes]]
+    for (t, i, side) in ticks:
+        if groups and t - groups[-1][0] < GROUP:
+            groups[-1][1].append(i)
         else:
-            groupes.append([t, [i], cote])
-    ordre = sorted(range(len(groupes)), key=lambda k: (-len(groupes[k][1]), groupes[k][0]))
-    gardes_t, gardes = [], {}                             # sorted t, t -> [t, members, side]
-    for k in ordre:
-        t, mem, cote = groupes[k]
-        j = bisect.bisect_left(gardes_t, t)
-        voisins = [gardes_t[x] for x in (j - 1, j) if 0 <= x < len(gardes_t) and abs(gardes_t[x] - t) < ECART_SON]
-        if voisins:
-            proche = min(voisins, key=lambda v: abs(v - t))
-            gardes[proche][1].extend(mem)
+            groups.append([t, [i], side])
+    order_of = sorted(range(len(groups)), key=lambda k: (-len(groups[k][1]), groups[k][0]))
+    kept_times, kept = [], {}                             # sorted t, t -> [t, members, side]
+    for k in order_of:
+        t, mem, side = groups[k]
+        j = bisect.bisect_left(kept_times, t)
+        neighbours = [kept_times[x] for x in (j - 1, j) if 0 <= x < len(kept_times) and abs(kept_times[x] - t) < SOUND_GAP]
+        if neighbours:
+            close_to = min(neighbours, key=lambda v: abs(v - t))
+            kept[close_to][1].extend(mem)
         else:
-            bisect.insort(gardes_t, t)
-            gardes[t] = [t, list(mem), cote]
+            bisect.insort(kept_times, t)
+            kept[t] = [t, list(mem), side]
     pos = geo["pos"]
     base = m["note_base"]
-    evts, battements = [], []
-    for t in gardes_t:
-        _, mem, cote = gardes[t]
-        part = min(1.0, len(mem) / N)
+    evts, beats = [], []
+    for t in kept_times:
+        _, mem, side = kept[t]
+        share = min(1.0, len(mem) / N)
         x = float(np.mean([pos[i][0] for i in mem]))
         y = float(np.mean([pos[i][1] for i in mem]))
-        note = base if part >= 0.4 else pos[mem[0]][3]
-        force = min(1.0, 0.1 + 0.9 * math.sqrt(part))
+        note = base if share >= 0.4 else pos[mem[0]][3]
+        force = min(1.0, 0.1 + 0.9 * math.sqrt(share))
         # floor of 0.4: the crackle stays audible without dominating the loudness (normalized over the whole video);
         # otherwise the limiter crushes the big beats of the ending (measured: ending 5 LU below the start with a
         # floor of 0.5 and a dry hit, 4 to 5 LU above with the held low note below)
-        gain = 0.4 + 0.6 * part
-        evts.append(Evenement(t, "battement", force, mem[0], x, y,
+        gain = 0.4 + 0.6 * share
+        evts.append(Event(t, "battement", force, mem[0], x, y,
                               {"son": m["tic"], "note": int(note), "gain": round(gain, 3), "n": len(mem)}))
-        if part >= 0.5:                                  # held low note under the big beats: the body of the sound
-            evts.append(Evenement(t, "battement", min(1.0, part), mem[0], x, y,
+        if share >= 0.5:                                  # held low note under the big beats: the body of the sound
+            evts.append(Event(t, "battement", min(1.0, share), mem[0], x, y,
                                   {"son": "marimba", "note": int(base - (24 if base >= 76 else 12)),
-                                   "gain": round(0.5 * part, 3), "n": 0}))
-        if part >= 0.35:
-            battements.append((round(t, 4), round(part, 3)))
-    return evts, battements
+                                   "gain": round(0.5 * share, 3), "n": 0}))
+        if share >= 0.35:
+            beats.append((round(t, 4), round(share, 3)))
+    return evts, beats
 
 
-def score(enr, recette):
+def score(enr, recipe):
     """50 at best: "IN SYNC" between 90 and 92 % of the video, chaos at the start, visible ramp-up (low r at
     mid-video, on its way at three quarters, 65 to 92 % just before the runaway), a sync that never comes undone, no
     "almost synced" plateau, and one or two stragglers when everything runs away ("the last one to sync")."""
@@ -280,7 +280,7 @@ def score(enr, recette):
         return round(-100 + 50 * me["r_max"], 2)
     f = me["frac_v"]
     s = 50.0
-    a, b = FENETRE_V
+    a, b = WINDOW_V
     if f < a:
         s -= 400 * (a - f)                                # 0.85 -> -20
     elif f > b:
@@ -305,13 +305,13 @@ def score(enr, recette):
     if me.get("loin_emballe") in (1, 2, 3):              # one to three visible stragglers just before the sync
         s += 4
     # fine tie-break: at the center of the window, r ~ 0.8 just before the runaway (readable ramp-up to the end)
-    s -= 100 * abs(f - sum(FENETRE_V) / 2) + 8 * abs(r85 - 0.8)
+    s -= 100 * abs(f - sum(WINDOW_V) / 2) + 8 * abs(r85 - 0.8)
     return round(s, 2)
 
 
-def corriger(recette, enrs):
+def correct(recipe, enrs):
     """Only receives light recordings: everything comes from meta."""
-    m = recette["mecanique"]
+    m = recipe["mecanique"]
     med = lambda xs: sorted(xs)[len(xs) // 2]
     r85 = med([e.meta.get("r85", 0.0) for e in enrs])
     r50 = med([e.meta.get("r50", 0.0) for e in enrs])
@@ -320,7 +320,7 @@ def corriger(recette, enrs):
     if r85 < 0.65 or fv > 2:
         m["mult"] = round(min(0.85, m["mult"] * (1.12 if r85 > 0.45 else 1.25)), 3)
         notes.append(f"sync too late (r at 85 %: {r85:.2f}): coupling x{m['mult']}")
-    elif r85 > 0.94 or fv < FENETRE_V[0] - 0.02:
+    elif r85 > 0.94 or fv < WINDOW_V[0] - 0.02:
         m["mult"] = round(m["mult"] * 0.88, 3)
         notes.append(f"sync too early (r at 85 %: {r85:.2f}): coupling x{m['mult']}")
     if r50 > 0.5:
@@ -331,41 +331,41 @@ def corriger(recette, enrs):
 
 # ------------------------------------------------------------------ drawing
 
-BOIS = ["#4a2010", "#5c2a15", "#3b1a0d", "#542612"]      # dark mahogany: stands out from the board (light wood)
+WOOD = ["#4a2010", "#5c2a15", "#3b1a0d", "#542612"]      # dark mahogany: stands out from the board (light wood)
 
 
-def _couleurs(rec):
+def _colours(rec):
     m, st = rec["mecanique"], rec["style"]
     pal = PALETTES[st["palette"]]
     obj = pal["objets"]
     N = m["colonnes"] * m["rangees"]
     if m["corps"] == "bois":
-        corps = [BOIS[(i * 7) % len(BOIS)] for i in range(N)]
+        body = [WOOD[(i * 7) % len(WOOD)] for i in range(N)]
         face = "#ecd7a8"
     elif m["corps"] == "uni":
         c0 = hue(st.get("teinte0", 0.0), s=0.75, v=0.95) if obj == "hue" else obj[0]
-        corps = [c0] * N
+        body = [c0] * N
         face = "#1b1b22"
     else:
         cols = m["colonnes"]
         if obj == "hue":
-            corps = [hue(st.get("teinte0", 0.0) + st.get("etendue", 0.6) * (i % cols) / max(1, cols), s=0.75, v=0.95)
+            body = [hue(st.get("teinte0", 0.0) + st.get("etendue", 0.6) * (i % cols) / max(1, cols), s=0.75, v=0.95)
                      for i in range(N)]
         else:
-            corps = [obj[(i % cols + i // cols) % len(obj)] for i in range(N)]
+            body = [obj[(i % cols + i // cols) % len(obj)] for i in range(N)]
         face = "#1b1b22"
     accent = pal["accent"] if pal["accent"] not in ("#ffffff",) else "#ffd23f"
-    return {"corps": corps, "face": face, "accent": accent}
+    return {"corps": body, "face": face, "accent": accent}
 
 
-def _melange(h1, h2, a):
+def _mix_of(h1, h2, a):
     from ..style import hex_rgb
     r1, g1, b1 = hex_rgb(h1)
     r2, g2, b2 = hex_rgb(h2)
     return "#%02x%02x%02x" % tuple(int(255 * (u + (v - u) * a)) for u, v in ((r1, r2), (g1, g2), (b1, b2)))
 
 
-def _planche(c, geo, dx, flash):
+def _sheet(c, geo, dx, flash):
     P = geo["planche"]
     yf, yd, lf, ld, ep = P["y_fond"], P["y_devant"], P["l_fond"], P["l_devant"], P["ep"]
     cx = 540 + dx
@@ -374,11 +374,11 @@ def _planche(c, geo, dx, flash):
     for sx in (-0.62, 0.62):
         x = 540 + dx / 2 + sx * ld
         y = yd + ep + rc
-        c.drawCircle(x, y + 6, rc * 1.05, R.peinture("#000000", 0.25))
-        c.drawCircle(x, y, rc, R.peinture("#c9ccd3"))
-        c.drawCircle(x, y, rc * 0.78, R.peinture("#8d929c"))
+        c.drawCircle(x, y + 6, rc * 1.05, R.paint_of("#000000", 0.25))
+        c.drawCircle(x, y, rc, R.paint_of("#c9ccd3"))
+        c.drawCircle(x, y, rc * 0.78, R.paint_of("#8d929c"))
         ang = (dx / 2) / rc
-        p = R.peinture("#e63946", 1.0, trait=5)
+        p = R.paint_of("#e63946", 1.0, stroke=5)
         c.drawLine(x, y, x + rc * 0.78 * math.sin(ang), y - rc * 0.78 * math.cos(ang), p)
     # top (trapezoid in perspective) then front edge
     path = R.skia.Path()
@@ -387,114 +387,114 @@ def _planche(c, geo, dx, flash):
     path.lineTo(cx + ld, yd)
     path.lineTo(cx - ld, yd)
     path.close()
-    sh = R.skia.GradientShader.MakeLinear([(0, yf), (0, yd)], [R.couleur("#6b4022").toColor(), R.couleur("#9a6435").toColor()])
+    sh = R.skia.GradientShader.MakeLinear([(0, yf), (0, yd)], [R.colour("#6b4022").toColor(), R.colour("#9a6435").toColor()])
     c.drawPath(path, R.skia.Paint(AntiAlias=True, Shader=sh))
-    c.drawRect(R.skia.Rect.MakeLTRB(cx - ld, yd, cx + ld, yd + ep), R.peinture("#4e2d15"))
-    c.drawLine(cx - ld, yd, cx + ld, yd, R.peinture("#c58a52", 0.9, trait=3))
+    c.drawRect(R.skia.Rect.MakeLTRB(cx - ld, yd, cx + ld, yd + ep), R.paint_of("#4e2d15"))
+    c.drawLine(cx - ld, yd, cx + ld, yd, R.paint_of("#c58a52", 0.9, stroke=3))
     if flash > 0.02:
-        c.drawPath(path, R.peinture("#ffffff", 0.10 * flash))
-        c.drawLine(cx - ld, yd, cx + ld, yd, R.peinture("#ffffff", 0.6 * flash, trait=4))
+        c.drawPath(path, R.paint_of("#ffffff", 0.10 * flash))
+        c.drawLine(cx - ld, yd, cx + ld, yd, R.paint_of("#ffffff", 0.6 * flash, stroke=4))
 
 
-def _metronome(c, x, yb, h, phi, corps, face, tige, poids, eclat, lueur, accent):
+def _metronome_sim(c, x, yb, h, phi, body, face, rod, weight, burst, glow_fx, accent):
     wb, wt = 0.62 * h, 0.24 * h
-    c.drawRect(R.skia.Rect.MakeLTRB(x - wb * 0.56, yb - 0.07 * h, x + wb * 0.56, yb), R.peinture(_melange(corps, "#000000", 0.35)))
+    c.drawRect(R.skia.Rect.MakeLTRB(x - wb * 0.56, yb - 0.07 * h, x + wb * 0.56, yb), R.paint_of(_mix_of(body, "#000000", 0.35)))
     p = R.skia.Path()
     p.moveTo(x - wb / 2, yb - 0.07 * h)
     p.lineTo(x + wb / 2, yb - 0.07 * h)
     p.lineTo(x + wt / 2, yb - h)
     p.lineTo(x - wt / 2, yb - h)
     p.close()
-    c.drawPath(p, R.peinture(corps))
+    c.drawPath(p, R.paint_of(body))
     f = R.skia.Path()
     f.moveTo(x - 0.17 * h, yb - 0.14 * h)
     f.lineTo(x + 0.17 * h, yb - 0.14 * h)
     f.lineTo(x + 0.06 * h, yb - 0.9 * h)
     f.lineTo(x - 0.06 * h, yb - 0.9 * h)
     f.close()
-    c.drawPath(f, R.peinture(face, 0.9))
+    c.drawPath(f, R.paint_of(face, 0.9))
     px, py = x, yb - 0.2 * h
     L = 1.12 * h
     sx, sy = math.sin(phi), -math.cos(phi)
     tx, ty = px + L * sx, py + L * sy
-    pt = R.peinture(tige, 1.0, trait=max(2.0, 0.04 * h))
+    pt = R.paint_of(rod, 1.0, stroke=max(2.0, 0.04 * h))
     pt.setStrokeCap(R.skia.Paint.kRound_Cap)
     c.drawLine(px, py, tx, ty, pt)
     # sliding weight (small rectangle rotated with the rod): changes color when the metronome has joined the beat
     wx, wy = px + 0.66 * L * sx, py + 0.66 * L * sy
-    if lueur > 0.05:
-        R.halo(c, wx, wy, 0.12 * h, accent, round(min(1.0, lueur), 1))
+    if glow_fx > 0.05:
+        R.halo(c, wx, wy, 0.12 * h, accent, round(min(1.0, glow_fx), 1))
     c.save()
     c.translate(wx, wy)
     c.rotate(math.degrees(phi))
     c.drawRRect(R.skia.RRect.MakeRectXY(R.skia.Rect.MakeXYWH(-0.1 * h, -0.065 * h, 0.2 * h, 0.13 * h), 0.03 * h, 0.03 * h),
-                R.peinture(poids))
+                R.paint_of(weight))
     c.restore()
-    c.drawCircle(px, py, max(2.0, 0.045 * h), R.peinture(tige))
-    if eclat > 0.02:                                  # flash at the tip of the rod at each tick
-        R.halo(c, tx, ty, 0.07 * h, "#ffffff", round(eclat, 1))
-        c.drawCircle(tx, ty, 0.05 * h * (1 + eclat), R.peinture("#ffffff", eclat))
+    c.drawCircle(px, py, max(2.0, 0.045 * h), R.paint_of(rod))
+    if burst > 0.02:                                  # flash at the tip of the rod at each tick
+        R.halo(c, tx, ty, 0.07 * h, "#ffffff", round(burst, 1))
+        c.drawCircle(tx, ty, 0.05 * h * (1 + burst), R.paint_of("#ffffff", burst))
 
 
-def dessiner(c, etat, ctx):
+def draw_frame(c, state, ctx):
     rec, enr = ctx["recette"], ctx["enr"]
     m, st = rec["mecanique"], rec["style"]
     t = ctx["t"]
     pal = PALETTES[st["palette"]]
-    blanc = pal["texte"]
-    noir = "#000000" if blanc != "#1d1d1d" else "#ffffff"
+    white = pal["texte"]
+    black = "#000000" if white != "#1d1d1d" else "#ffffff"
     memo = ctx["memo"]
     if "geo" not in memo:
-        memo["geo"] = geometrie(m)
-        memo["coul"] = _couleurs(rec)
+        memo["geo"] = geometry(m)
+        memo["coul"] = _colours(rec)
         memo["bt"] = [b[0] for b in enr.meta["battements"]]
-    geo, coul = memo["geo"], memo["coul"]
-    dx = etat["dx"]
+    geo, colours_of = memo["geo"], memo["coul"]
+    dx = state["dx"]
     vt = enr.meta["victoire_t"]
     # board flash on the big beats (mostly after the sync)
     flash = 0.0
     bt = memo["bt"]
     j = bisect.bisect_right(bt, t) - 1
     if j >= 0:
-        tb, part = enr.meta["battements"][j]
-        flash = max(0.0, 1 - (t - tb) / 0.16) * max(0.0, (part - 0.5) * 2)
-    _planche(c, geo, dx, flash)
+        tb, share = enr.meta["battements"][j]
+        flash = max(0.0, 1 - (t - tb) / 0.16) * max(0.0, (share - 0.5) * 2)
+    _sheet(c, geo, dx, flash)
     A = math.radians(m["amplitude"])
     w0 = enr.meta["w0"]
-    th, z = etat["th"], etat["z"]
-    porte = min(1.0, max(0.0, (etat["r"] - 0.3) / 0.3))     # before r ~ 0.3, nobody is "in the beat"
-    acc = coul["accent"]
-    tige = "#e9e9ee"
-    for i, (x, yb, h, note, col, rang) in enumerate(geo["pos"]):
+    th, z = state["th"], state["z"]
+    gate = min(1.0, max(0.0, (state["r"] - 0.3) / 0.3))     # before r ~ 0.3, nobody is "in the beat"
+    acc = colours_of["accent"]
+    rod = "#e9e9ee"
+    for i, (x, yb, h, note, col, rank_i) in enumerate(geo["pos"]):
         a = float(th[i])
         phi = A * math.sin(a)
-        depuis = (((a - math.pi / 2) % math.pi) / w0)         # seconds since the last end
-        eclat = max(0.0, 1 - depuis / 0.12)
-        lock = min(1.0, max(0.0, (float(z[i]) - 0.86) / 0.11)) * porte
+        since = (((a - math.pi / 2) % math.pi) / w0)         # seconds since the last end
+        burst = max(0.0, 1 - since / 0.12)
+        lock = min(1.0, max(0.0, (float(z[i]) - 0.86) / 0.11)) * gate
         lock = round(lock * 4) / 4                            # 5 levels: colors and halos are cached
-        poids = _melange("#d9d9df", acc, lock)
-        _metronome(c, x + dx, yb, h, phi, coul["corps"][i], coul["face"], tige, poids, eclat * 0.9, lock * 0.8, acc)
-    R.accroche(c, rec, y0=250)
+        weight = _mix_of("#d9d9df", acc, lock)
+        _metronome_sim(c, x + dx, yb, h, phi, colours_of["corps"][i], colours_of["face"], rod, weight, burst * 0.9, lock * 0.8, acc)
+    R.hook(c, rec, y0=250)
     # sync gauge (below the board, above the caption area)
     y = 1462
     x0, x1 = 250, 830
-    c.drawRRect(R.skia.RRect.MakeRectXY(R.skia.Rect.MakeLTRB(x0, y - 9, x1, y + 9), 9, 9), R.peinture(blanc, 0.14))
-    fin = vt is not None and t >= vt
-    r = 1.0 if fin else etat["r"]
-    teinte = hue(0.0 + 0.33 * max(0.0, min(1.0, (r - 0.2) / 0.78)), s=0.8, v=1.0)
-    if fin:
-        teinte = acc
+    c.drawRRect(R.skia.RRect.MakeRectXY(R.skia.Rect.MakeLTRB(x0, y - 9, x1, y + 9), 9, 9), R.paint_of(white, 0.14))
+    end = vt is not None and t >= vt
+    r = 1.0 if end else state["r"]
+    hue_value = hue(0.0 + 0.33 * max(0.0, min(1.0, (r - 0.2) / 0.78)), s=0.8, v=1.0)
+    if end:
+        hue_value = acc
     c.drawRRect(R.skia.RRect.MakeRectXY(R.skia.Rect.MakeLTRB(x0, y - 9, x0 + max(18, (x1 - x0) * r), y + 9), 9, 9),
-                R.peinture(teinte))
-    if fin:
+                R.paint_of(hue_value))
+    if end:
         a = min(1.0, (t - vt) / 0.25)
         e = 1 + 0.25 * max(0.0, 1 - (t - vt) / 0.35) + 0.04 * flash
-        R.texte(c, "IN SYNC", 540, 1546, 74 * e, acc, noir, alpha=a)
+        R.draw_text(c, "IN SYNC", 540, 1546, 74 * e, acc, black, alpha=a)
     else:
-        R.texte(c, f"SYNC {int(round(100 * min(0.979, r)))}%", 540, 1536, 50, blanc, noir)
+        R.draw_text(c, f"SYNC {int(round(100 * min(0.979, r)))}%", 540, 1536, 50, white, black)
 
 
-def accroches(m, rng):
+def hooks(m, rng):
     """Written in-house (checked by recipe.accroche_libre)."""
     n = m["colonnes"] * m["rangees"]
     return [f"{n} metronomes start at random. Give them a minute",
@@ -504,13 +504,13 @@ def accroches(m, rng):
             f"They all start out of step. The board does the rest"]
 
 
-def legende(r):
+def caption(r):
     if r.get("graine_recette", 0) % 2:
         return "Which one will be the last to join the beat? Guess before the end 👀"
     return "At what % do you think they lock in? Guess before the end 👀"
 
 
-def normaliser(r, fixe, rng):
+def normalise(r, fixed, rng):
     """No melody here: the sound comes from the ticks. A variant from another format keeps its mode and its
     melody through --fixe: remove them (otherwise #guessthesong and a missing melody)."""
     s = r["son"]
@@ -520,7 +520,7 @@ def normaliser(r, fixe, rng):
         s.pop(k, None)
 
 
-def ajuster(r, rng):
+def adjust(r, rng):
     """The metronomes play their own ticks (instrument and notes in the event): no melody, no texture, no
     reveal; a discreet chord when they lock in."""
     s = r["son"]

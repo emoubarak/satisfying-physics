@@ -9,6 +9,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from sp import recipe as RC  # noqa: E402
 from sp import recipe_keys as K  # noqa: E402
+from sp.recording import Recording  # noqa: E402
 
 OLD = json.loads((ROOT / "tests" / "fixtures" / "recipes-1.0.json").read_text(encoding="utf-8"))
 
@@ -31,20 +32,28 @@ class Keys(unittest.TestCase):
     def test_saved_in_english_loaded_in_either(self):
         with tempfile.TemporaryDirectory() as tmp:
             old = OLD["escape"]
-            RC.sauver(old, tmp)
+            RC.save(old, tmp)
             self.assertIn("hook", json.loads((Path(tmp) / "recipe.json").read_text())["text"])
-            self.assertEqual(RC.charger(tmp), old)
+            self.assertEqual(RC.load_saved(tmp), old)
             (Path(tmp) / "recipe.json").unlink()
             (Path(tmp) / "recette.json").write_text(json.dumps(old))
-            self.assertEqual(RC.charger(tmp), old)
+            self.assertEqual(RC.load_saved(tmp), old)
 
     def test_both_spellings_on_the_command_line(self):
-        french = RC.tirer("arena", 7, fixe={"mecanique.regle": "collision", "duree": "65"})
-        english = RC.tirer("arena", 7, fixe={"mechanics.rule": "collision", "duration": "65"})
+        french = RC.draw("arena", 7, fixed={"mecanique.regle": "collision", "duree": "65"})
+        english = RC.draw("arena", 7, fixed={"mechanics.rule": "collision", "duration": "65"})
         self.assertEqual(french, english)
         self.assertEqual(english["mecanique"]["regle"], "collision")
         self.assertEqual(K.path_to_file("son.melodie"), "sound.melody")
         self.assertEqual(K.path_to_engine("sound.gains.casse"), "son.gains.casse")
+
+
+class Recordings(unittest.TestCase):
+    def test_a_1_0_recording_loads(self):
+        rec = Recording.load_saved(ROOT / "tests" / "fixtures" / "recording-1.0.pkl.gz")
+        self.assertEqual((type(rec).__name__, rec.fps, len(rec.frames), len(rec.events)), ("Recording", 60, 3, 5))
+        self.assertGreater(rec.duration, 0)
+        self.assertEqual(type(rec.events[0].body), int)
 
 
 if __name__ == "__main__":

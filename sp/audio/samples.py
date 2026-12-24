@@ -22,9 +22,9 @@ import numpy as np
 from .. import config
 from .synth import SR
 
-BANQUE = config.samples()
-DEPOT = "https://github.com/sgossner/VCSL"
-DOSSIERS = {
+BANK = config.samples()
+REPO = "https://github.com/sgossner/VCSL"
+FOLDERS = {
     "vcsl_marimba": ("Idiophones/Struck Idiophones/Marimba", ["soft", "med", "loud"]),
     "vcsl_glock": ("Idiophones/Struck Idiophones/Glockenspiel", ["medium", "loud"]),
     "vcsl_kalimba": ("Idiophones/Plucked Idiophones/Kalimba, Tanzania", [""]),
@@ -33,45 +33,45 @@ DOSSIERS = {
 NOTES = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 
-def disponibles():
-    return [k for k, (d, _) in DOSSIERS.items() if (BANQUE / d).is_dir() and any((BANQUE / d).glob("*.wav"))]
+def available():
+    return [k for k, (d, _) in FOLDERS.items() if (BANK / d).is_dir() and any((BANK / d).glob("*.wav"))]
 
 
 def licence_cc0():
     """True if the downloaded bank carries its CC0 licence file."""
-    f = BANQUE / "LICENSE"
+    f = BANK / "LICENSE"
     return f.exists() and "CC0" in f.read_text(errors="ignore")[:20000].replace("Zero", "CC0")
 
 
-def etat():
-    ok = disponibles()
-    lignes = [f"sample bank: {BANQUE}"]
-    for k in DOSSIERS:
-        lignes.append(f"  {k:13s} {'ready' if k in ok else 'missing'}")
+def state():
+    ok = available()
+    rows_of = [f"sample bank: {BANK}"]
+    for k in FOLDERS:
+        rows_of.append(f"  {k:13s} {'ready' if k in ok else 'missing'}")
     if ok:
-        lignes.append(f"  licence: {'CC0 (LICENSE file found)' if licence_cc0() else 'LICENSE file not found'}")
+        rows_of.append(f"  licence: {'CC0 (LICENSE file found)' if licence_cc0() else 'LICENSE file not found'}")
     else:
-        lignes.append("  run `./sim samples download` to add the recorded instruments (optional, about 150 MB)")
-    return "\n".join(lignes)
+        rows_of.append("  run `./sim samples download` to add the recorded instruments (optional, about 150 MB)")
+    return "\n".join(rows_of)
 
 
-def telecharger():
+def download():
     """Sparse clone of the four instrument folders (about 150 MB). Safe to run again: it only fetches what is missing."""
     if not shutil.which("git"):
         raise RuntimeError("git is required to download the samples (install git, then run this again)")
-    BANQUE.parent.mkdir(parents=True, exist_ok=True)
-    dossiers = sorted({d.split("/Hard Mallets")[0] for d, _ in DOSSIERS.values()})
-    if not (BANQUE / ".git").exists():
-        if BANQUE.exists() and any(BANQUE.iterdir()):
-            raise RuntimeError(f"{BANQUE} exists and is not a VCSL clone: move it away first")
-        subprocess.run(["git", "clone", "--depth", "1", "--filter=blob:none", "--sparse", DEPOT, str(BANQUE)], check=True)
-    subprocess.run(["git", "-C", str(BANQUE), "sparse-checkout", "set", *dossiers], check=True)
+    BANK.parent.mkdir(parents=True, exist_ok=True)
+    folders_list = sorted({d.split("/Hard Mallets")[0] for d, _ in FOLDERS.values()})
+    if not (BANK / ".git").exists():
+        if BANK.exists() and any(BANK.iterdir()):
+            raise RuntimeError(f"{BANK} exists and is not a VCSL clone: move it away first")
+        subprocess.run(["git", "clone", "--depth", "1", "--filter=blob:none", "--sparse", REPO, str(BANK)], check=True)
+    subprocess.run(["git", "-C", str(BANK), "sparse-checkout", "set", *folders_list], check=True)
     _index.cache_clear()
-    return etat()
+    return state()
 
 
-def _midi(nom):
-    m = re.search(r"_([A-G])(#?)(-?\d)(?=[_.])", nom)
+def _midi(name_of):
+    m = re.search(r"_([A-G])(#?)(-?\d)(?=[_.])", name_of)
     if not m:
         return None
     # VCSL names octaves one octave lower than the MIDI 60 = C4 convention (measured: its "C4" sounds at 523 Hz)
@@ -80,25 +80,25 @@ def _midi(nom):
 
 @functools.lru_cache(maxsize=8)
 def _index(instr):
-    d, couches = DOSSIERS[instr]
+    d, layers = FOLDERS[instr]
     out = []
-    for f in sorted((BANQUE / d).glob("*.wav")):
+    for f in sorted((BANK / d).glob("*.wav")):
         m = _midi(f.name)
         if m is None:
             continue
-        nom = f.name.lower()
+        name_of = f.name.lower()
         c = 0
-        for k, mot in enumerate(couches):
-            if mot and f"_{mot}" in nom:
+        for k, mot in enumerate(layers):
+            if mot and f"_{mot}" in name_of:
                 c = k
         out.append((m, c, f))
     return out
 
 
 @functools.lru_cache(maxsize=256)
-def _charger(chemin):
+def _load(path_to):
     import soundfile as sf
-    x, sr = sf.read(str(chemin), dtype="float32", always_2d=True)
+    x, sr = sf.read(str(path_to), dtype="float32", always_2d=True)
     x = x.mean(axis=1)
     if sr != SR:
         n = int(len(x) * SR / sr)
@@ -108,8 +108,8 @@ def _charger(chemin):
     i0 = int(np.argmax(np.abs(x) > pic * 0.003))
     x = x[max(0, i0 - 24):]
     env = np.abs(x) > pic * 0.001
-    fin = len(x) - int(np.argmax(env[::-1])) if env.any() else len(x)
-    x = x[:min(fin, int(SR * 2.5))].astype(np.float64)
+    end = len(x) - int(np.argmax(env[::-1])) if env.any() else len(x)
+    x = x[:min(end, int(SR * 2.5))].astype(np.float64)
     f = min(len(x), int(SR * 0.008))
     x[-f:] *= np.linspace(1, 0, f)
     return x
@@ -122,8 +122,8 @@ def note(instr, m, vq):
     if not idx:
         raise RuntimeError(f"recorded instrument {instr} is not downloaded: run ./sim samples download "
                            f"(or pick a synthesized instrument: marimba, glass, kalimba, cloche, pluck)")
-    couches = len(DOSSIERS[instr][1])
-    c = min(couches - 1, int((vq / 8) * couches))
+    layers = len(FOLDERS[instr][1])
+    c = min(layers - 1, int((vq / 8) * layers))
     cand = [e for e in idx if e[1] == c] or idx
     m0, _, f = min(cand, key=lambda e: (abs(e[0] - m), e[0] < m))
     # never stretch by more than 6 semitones: beyond that, use another octave (same note name)
@@ -131,10 +131,10 @@ def note(instr, m, vq):
         m -= 12
     while m0 - m > 6:
         m += 12
-    x = _charger(f)
+    x = _load(f)
     if m != m0:
         ratio = 2 ** ((m - m0) / 12)
         n = int(len(x) / ratio)
         x = np.interp(np.arange(n) * ratio, np.arange(len(x)), x)
-    ref = max(np.abs(_charger(e[2])).max() for e in idx if e[1] == couches - 1) if couches > 1 else np.abs(x).max()
+    ref = max(np.abs(_load(e[2])).max() for e in idx if e[1] == layers - 1) if layers > 1 else np.abs(x).max()
     return x / (ref + 1e-9) * (0.6 + 0.4 * vq / 8)

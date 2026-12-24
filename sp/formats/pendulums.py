@@ -20,18 +20,18 @@ from __future__ import annotations
 import math
 import random
 
-from ..recording import Enregistrement, Evenement
+from ..recording import Recording, Event
 from .. import render as R
 from ..style import PALETTES, hue
 
-NOM = "pendulums"
-SEUIL = 30.0
+NAME_LABEL = "pendulums"
+THRESHOLD = 30.0
 HASHTAGS = ["#pendulumwave", "#polyrhythm"]
 
 CX = 500.0                     # pivot axis (top view): left of center, away from the button column
-Y_HAUT, Y_BAS = 450.0, 1420.0  # first and last row (top view)
+Y_TOP_EDGE, Y_BOTTOM = 450.0, 1420.0  # first and last row (top view)
 PIVOT_Y = 420.0                # common pivot (front view)
-FIN_IDEALE = 2.0               # seconds between the realignment and the end of the video
+END_IDEAL = 2.0               # seconds between the realignment and the end of the video
 FRACTIONS = [(1, 4), (1, 3), (1, 2), (2, 3), (3, 4)]   # patterns marked on the progress bar
 
 MAJ = [0, 2, 4, 7, 9]          # major pentatonic (= sp.audio.melodies.gamme_pentatonique)
@@ -39,14 +39,14 @@ MIN = [0, 3, 5, 7, 10]         # minor pentatonic (same notes as the relative ma
 
 # usable range per instrument (MIDI): n distinct notes must fit without octave folding
 # (VCSL: marimba samples 41-96, kalimba 43-97, glock 79-108, xylo 67-108, stretched by 6 semitones at most)
-TESSITURES = {"vcsl_marimba": (35, 102), "marimba": (40, 92), "vcsl_kalimba": (37, 103), "kalimba": (48, 96),
+INSTRUMENT_RANGES = {"vcsl_marimba": (35, 102), "marimba": (40, 92), "vcsl_kalimba": (37, 103), "kalimba": (48, 96),
               "vcsl_glock": (76, 110), "vcsl_xylo": (64, 108), "glass": (55, 96)}
-PREFERES = ["vcsl_marimba", "vcsl_marimba", "marimba", "vcsl_kalimba", "kalimba", "vcsl_glock", "vcsl_xylo", "glass"]
+PREFERRED = ["vcsl_marimba", "vcsl_marimba", "marimba", "vcsl_kalimba", "kalimba", "vcsl_glock", "vcsl_xylo", "glass"]
 
 
-def espace(rng):
+def design_space(rng):
     n = rng.choice([12, 15, 16, 18, 20, 24])
-    lo, hi = bornes_K0(n)
+    lo, hi = K0_bounds(n)
     return {
         "n": n,
         "K0": rng.randint(lo, hi),
@@ -56,12 +56,12 @@ def espace(rng):
         "vue": rng.choice(["dessus", "dessus", "face"]) if n <= 18 else "dessus",
         "cote": rng.choice([1, -1]),                 # side of the release (and of the realignment line)
         "lien": rng.choice([True, False]),           # line joining the balls: the wave reads better
-        "fin": FIN_IDEALE,                           # target gap realignment -> end (tuned per seed by the director)
+        "fin": END_IDEAL,                           # target gap realignment -> end (tuned per seed by the director)
         "fin_jeu": 0.8,                              # spread of this gap from one seed to another
     }
 
 
-def bornes_K0(n):
+def K0_bounds(n):
     """K0: oscillations of the longest pendulum during the cycle. Highest frequency <= ~1.3 Hz (readable at
     60 fps), lowest >= ~0.45 Hz (no dead time), at most ~18 notes/s on average (n K0 + n(n-1)/2 over Γ)."""
     hi = min(78 - (n - 1), int((18 * 60 - n * (n - 1) / 2) / n))
@@ -70,11 +70,11 @@ def bornes_K0(n):
 
 # ------------------------------------------------------------------ notes
 
-def _base(m, instrument):
+def _base_setup(m, instrument):
     """Lowest note (tonic in the right octave) so that the n notes fit in the range, scale centered;
     None if no octave fits."""
-    deg = _degres(m["n"], m.get("gamme", "majeure"))
-    lo, hi = TESSITURES.get(instrument, (45, 90))
+    deg = _degrees(m["n"], m.get("gamme", "majeure"))
+    lo, hi = INSTRUMENT_RANGES.get(instrument, (45, 90))
     ok = [m.get("tonique", 0) + 12 * o for o in range(1, 9)]
     ok = [b for b in ok if b >= lo and b + deg[-1] <= hi]
     if not ok:
@@ -83,49 +83,49 @@ def _base(m, instrument):
 
 
 def instruments_possibles(m):
-    return [i for i in dict.fromkeys(PREFERES) if _base(m, i) is not None]
+    return [i for i in dict.fromkeys(PREFERRED) if _base_setup(m, i) is not None]
 
 
-def _degres(n, gamme):
-    d = MAJ if gamme == "majeure" else MIN
+def _degrees(n, scale_notes):
+    d = MAJ if scale_notes == "majeure" else MIN
     return [12 * (i // 5) + d[i % 5] for i in range(n)]
 
 
-def notes_pendules(m, instrument):
+def pendulum_notes(m, instrument):
     """MIDI note of each pendulum (k = 0: the longest, the lowest). Octave chosen to center the scale in the
     instrument's range (any instrument: default 45-90)."""
-    deg = _degres(m["n"], m["gamme"])
-    base = _base(m, instrument)
+    deg = _degrees(m["n"], m["gamme"])
+    base = _base_setup(m, instrument)
     if base is None:                            # forced instrument too narrow: scale centered anyway
-        lo, hi = TESSITURES.get(instrument, (45, 90))
+        lo, hi = INSTRUMENT_RANGES.get(instrument, (45, 90))
         base = m["tonique"] + 12 * round(((lo + hi) / 2 - deg[-1] / 2 - m["tonique"]) / 12)
     return [base + d for d in deg]
 
 
-def accord_victoire(m):
+def victory_chord(m):
     r = 60 + m["tonique"]
     if r > 66:
         r -= 12
-    tierce = 4 if m["gamme"] == "majeure" else 3
-    return [r, r + 7, r + 12, r + 12 + tierce, r + 19, r + 24]
+    third = 4 if m["gamme"] == "majeure" else 3
+    return [r, r + 7, r + 12, r + 12 + third, r + 19, r + 24]
 
 
 # ------------------------------------------------------------------ geometry
 
-def geometrie(m, A=None):
+def geometry(m, A=None):
     n = m["n"]
     A = A or m["A"]
     g = {"vue": m.get("vue", "dessus"), "cote": m.get("cote", 1), "n": n, "A": A}
     if g["vue"] == "face":
-        r_max = Y_BAS + 20 - PIVOT_Y                 # lowest ball near y 1440
+        r_max = Y_BOTTOM + 20 - PIVOT_Y                 # lowest ball near y 1440
         r_min = r_max * 0.3
-        pas = (r_max - r_min) / (n - 1)
-        g.update(pivot=(CX, PIVOT_Y), rayons=[r_max - k * pas for k in range(n)],
-                 theta=math.asin(min(0.95, A / r_max)), pas=pas, rb=min(22.0, 0.36 * pas))
+        step = (r_max - r_min) / (n - 1)
+        g.update(pivot=(CX, PIVOT_Y), rayons=[r_max - k * step for k in range(n)],
+                 theta=math.asin(min(0.95, A / r_max)), pas=step, rb=min(22.0, 0.36 * step))
     else:
-        pas = (Y_BAS - Y_HAUT) / (n - 1)
+        step = (Y_BOTTOM - Y_TOP_EDGE) / (n - 1)
         # the shortest (fastest, highest pitched) at the top
-        g.update(ys=[Y_HAUT + (n - 1 - k) * pas for k in range(n)], pas=pas, rb=min(24.0, 0.34 * pas))
+        g.update(ys=[Y_TOP_EDGE + (n - 1 - k) * step for k in range(n)], pas=step, rb=min(24.0, 0.34 * step))
     return g
 
 
@@ -141,25 +141,25 @@ def position(g, k, s):
 
 # ------------------------------------------------------------------ simulation
 
-def simuler(recette, seed, duree=None):
-    m = recette["mecanique"]
-    fps = recette.get("fps", 60)
-    duree = duree or recette["duree"]
+def simulate(recipe, seed, duration=None):
+    m = recipe["mecanique"]
+    fps = recipe.get("fps", 60)
+    duration = duration or recipe["duree"]
     rng = random.Random(seed)
     n, K0 = m["n"], m["K0"]
-    fin = min(3.4, max(0.8, m.get("fin", FIN_IDEALE) + rng.uniform(-1, 1) * m.get("fin_jeu", 0.8)))
-    gamma = duree - fin
+    end = min(3.4, max(0.8, m.get("fin", END_IDEAL) + rng.uniform(-1, 1) * m.get("fin_jeu", 0.8)))
+    gamma = duration - end
     A = m["A"] * rng.uniform(0.93, 1.04)
     A = min(A, 360.0)                               # x 140-860 (+ radius, halo): away from the button column (x > 940)
-    g = geometrie(m, A)
-    instr = recette["son"].get("instrument", "marimba")
-    notes = notes_pendules(m, instr)
+    g = geometry(m, A)
+    instr = recipe["son"].get("instrument", "marimba")
+    notes = pendulum_notes(m, instr)
     freqs = [(K0 + k) / gamma for k in range(n)]
     evts = []
     # alignment chords (0 and Γ) spread from low to high over 30 ms: 18 attacks on the same sample made the
     # limiter work (chord at +1 dB above the average, measured); spread out + softer running notes: the chord
     # comes out ~6 dB above the average
-    egrene = 0.03 / max(1, n - 1)
+    ticking = 0.03 / max(1, n - 1)
     for k in range(n):
         N = K0 + k
         x_pan = 540 + (k / max(1, n - 1) - 0.5) * 640          # lows on the left, highs on the right (like a piano)
@@ -168,16 +168,16 @@ def simuler(recette, seed, duree=None):
             t = j * gamma / N
             aligne = j == 0 or j == N
             if aligne:
-                force, gain, t = 0.95, 1.0, t + egrene * k
+                force, gain, t = 0.95, 1.0, t + ticking * k
             else:                                             # the hits get stronger and brighter toward the end
                 u = (t / gamma) ** 2
                 force, gain = 0.5 + 0.35 * u, 0.45 + 0.2 * u
-            evts.append(Evenement(t, "passage", force, k, x_pan, y,
+            evts.append(Event(t, "passage", force, k, x_pan, y,
                                   {"son": instr, "note": notes[k], "gain": round(gain, 3), "aligne": aligne}))
-    evts.append(Evenement(gamma + 0.3, "victoire", 1.0, 0, 540, 960, {"notes": accord_victoire(m)}))
+    evts.append(Event(gamma + 0.3, "victoire", 1.0, 0, 540, 960, {"notes": victory_chord(m)}))
     evts.sort(key=lambda e: e.t)
     frames = []
-    for i in range(int(round(duree * fps))):
+    for i in range(int(round(duration * fps))):
         t = (i + 1) / fps                             # mix convention: frame i shows the state at (i+1)/fps
         if t < gamma:
             ph = [2 * math.pi * f * t for f in freqs]
@@ -189,29 +189,29 @@ def simuler(recette, seed, duree=None):
             s = (1.0,) * n                             # realigned: locked on the line (zero speed at Γ)
             sync = 1.0
         frames.append({"t": t, "s": s, "sync": round(sync, 4), "en_jeu": n})
-    pas_notes = sum(1 for e in evts if e.type == "passage")
-    meta = {"victoire_t": gamma, "seed": seed, "gamma": gamma, "fin": duree - gamma, "n": n, "K0": K0,
+    note_step = sum(1 for e in evts if e.type == "passage")
+    meta = {"victoire_t": gamma, "seed": seed, "gamma": gamma, "fin": duration - gamma, "n": n, "K0": K0,
             "freqs": freqs, "notes": notes, "instrument": instr, "geo": g, "A": A,
-            "notes_par_s": round(pas_notes / duree, 2),
+            "notes_par_s": round(note_step / duration, 2),
             "accord_final": sum(1 for e in evts if e.type == "passage" and -1e-6 <= e.t - gamma < 0.035)}
-    return Enregistrement(fps, duree, frames, evts, meta)
+    return Recording(fps, duration, frames, evts, meta)
 
 
-def score(enr, recette):
+def score(enr, recipe):
     meta = enr.meta
     vt = meta.get("victoire_t")
     if vt is None:
         return -100.0
-    D = enr.duree
-    fin = D - vt
+    D = enr.duration
+    end = D - vt
     s = 50.0
     if vt < 0.9 * D:                                   # the realignment must fall in the last 10 %
         s -= 60 + 10 * (0.9 * D - vt)
-    s -= 12 * abs(fin - FIN_IDEALE)                    # ~2 s of ending
-    if fin > 2.6:
-        s -= 15 * (fin - 2.6)
-    if fin < 1.2:                                      # the victory chord needs time to ring
-        s -= 20 * (1.2 - fin)
+    s -= 12 * abs(end - END_IDEAL)                    # ~2 s of ending
+    if end > 2.6:
+        s -= 15 * (end - 2.6)
+    if end < 1.2:                                      # the victory chord needs time to ring
+        s -= 20 * (1.2 - end)
     if meta.get("accord_final", 0) != meta["n"]:
         s -= 50                                        # the realignment must be exact (all notes together)
     # readable patterns: wide displacement relative to the ball, separated rows
@@ -228,13 +228,13 @@ def score(enr, recette):
     return round(s, 2)
 
 
-def corriger(recette, enrs):
+def correct(recipe, enrs):
     """Never touches n nor K0 (they appear in the hook text): only the amplitude and the spread of the ending."""
-    m = recette["mecanique"]
-    fins = sorted(e.meta["fin"] for e in enrs)
-    med = fins[len(fins) // 2]
-    if abs(med - FIN_IDEALE) > 0.4:
-        m["fin"] = round(m.get("fin", FIN_IDEALE) + (FIN_IDEALE - med), 2)
+    m = recipe["mecanique"]
+    endings = sorted(e.meta["fin"] for e in enrs)
+    med = endings[len(endings) // 2]
+    if abs(med - END_IDEAL) > 0.4:
+        m["fin"] = round(m.get("fin", END_IDEAL) + (END_IDEAL - med), 2)
         m["fin_jeu"] = round(max(0.3, m.get("fin_jeu", 0.8) * 0.7), 2)
         return f"realignment badly placed ({med:.1f} s before the end): target gap {m['fin']} s"
     if m["A"] < 390:
@@ -246,7 +246,7 @@ def corriger(recette, enrs):
 
 # ------------------------------------------------------------------ drawing
 
-def couleur_rangee(rec, k, n):
+def row_colour(rec, k, n):
     """Gradient from one row to the next, in the spirit of the palette (k = 0: the longest, the lowest)."""
     st = rec["style"]
     pal = st["palette"]
@@ -268,9 +268,9 @@ def couleur_rangee(rec, k, n):
     return hue(h0 + max(0.5, et) * 0.9 * u, s=0.85, v=1.0)
 
 
-def _ligne_depart(c, g, alpha, hexa, largeur):
+def _start_line(c, g, alpha, hexa, width):
     """Start / realignment line (vertical line in top view, radius in front view)."""
-    p = R.peinture(hexa, alpha, trait=largeur)
+    p = R.paint_of(hexa, alpha, stroke=width)
     p.setStrokeCap(R.skia.Paint.kRound_Cap)
     if g["vue"] == "face":
         px, py = g["pivot"]
@@ -282,25 +282,25 @@ def _ligne_depart(c, g, alpha, hexa, largeur):
         c.drawLine(x, g["ys"][-1] - g["pas"] * 0.6, x, g["ys"][0] + g["pas"] * 0.6, p)
 
 
-def dessiner(c, etat, ctx):
+def draw_frame(c, state, ctx):
     rec, enr = ctx["recette"], ctx["enr"]
     st, txt = rec["style"], rec["texte"]
     meta = enr.meta
     g = meta["geo"]
     n = meta["n"]
     i = ctx["i"]
-    t = etat["t"]
+    t = state["t"]
     gamma = meta["gamma"]
     pal = PALETTES[st["palette"]]
-    clair = st["palette"] == "creme"
-    blanc = pal["texte"]
-    noir = "#000000" if not clair else "#ffffff"
+    light = st["palette"] == "creme"
+    white = pal["texte"]
+    black = "#000000" if not light else "#ffffff"
     rb = g["rb"]
-    cols = [couleur_rangee(rec, k, n) for k in range(n)]
-    s = etat["s"]
+    cols = [row_colour(rec, k, n) for k in range(n)]
+    s = state["s"]
     pos = [position(g, k, s[k]) for k in range(n)]
-    sync = etat.get("sync", 0.0)
-    fini = t >= gamma
+    sync = state.get("sync", 0.0)
+    is_done = t >= gamma
 
     # apparatus: pivot bar (top view) or common pivot (front view), discreet rails
     if g["vue"] == "face":
@@ -309,99 +309,99 @@ def dessiner(c, etat, ctx):
         for k in range(n):
             r = g["rayons"][k]
             rect = R.skia.Rect.MakeXYWH(px - r, py - r, 2 * r, 2 * r)
-            c.drawArc(rect, 90 - rect_th, 2 * rect_th, False, R.peinture(cols[k], 0.13, trait=2))
+            c.drawArc(rect, 90 - rect_th, 2 * rect_th, False, R.paint_of(cols[k], 0.13, stroke=2))
     else:
-        c.drawLine(CX, g["ys"][-1] - g["pas"] * 0.6, CX, g["ys"][0] + g["pas"] * 0.6, R.peinture(blanc, 0.22, trait=4))
+        c.drawLine(CX, g["ys"][-1] - g["pas"] * 0.6, CX, g["ys"][0] + g["pas"] * 0.6, R.paint_of(white, 0.22, stroke=4))
         for k in range(n):
             y = g["ys"][k]
-            c.drawLine(CX - g["A"], y, CX + g["A"], y, R.peinture(cols[k], 0.09, trait=2))
+            c.drawLine(CX - g["A"], y, CX + g["A"], y, R.paint_of(cols[k], 0.09, stroke=2))
     # start line: lights up as the wave tightens (sync), bursts at the realignment
     lum = 0.22 + 0.5 * sync ** 3
-    if fini:
+    if is_done:
         lum = 1.0
-    _ligne_depart(c, g, 0.08 + 0.2 * sync ** 3 if not fini else 0.5, blanc, (10 + 22 * sync ** 3) if not fini else 34)
-    _ligne_depart(c, g, lum, blanc, 3)
+    _start_line(c, g, 0.08 + 0.2 * sync ** 3 if not is_done else 0.5, white, (10 + 22 * sync ** 3) if not is_done else 34)
+    _start_line(c, g, lum, white, 3)
     # strings
     for k in range(n):
         x, y = pos[k]
         if g["vue"] == "face":
-            c.drawLine(g["pivot"][0], g["pivot"][1], x, y, R.peinture(cols[k], 0.45, trait=1.6))
+            c.drawLine(g["pivot"][0], g["pivot"][1], x, y, R.paint_of(cols[k], 0.45, stroke=1.6))
         else:
-            c.drawLine(CX, y, x, y, R.peinture(cols[k], 0.55, trait=3))
-            c.drawCircle(CX, y, 4.5, R.peinture(blanc, 0.5))
+            c.drawLine(CX, y, x, y, R.paint_of(cols[k], 0.55, stroke=3))
+            c.drawCircle(CX, y, 4.5, R.paint_of(white, 0.5))
     if g["vue"] == "face":
-        c.drawCircle(g["pivot"][0], g["pivot"][1], 7, R.peinture(blanc, 0.8))
+        c.drawCircle(g["pivot"][0], g["pivot"][1], 7, R.paint_of(white, 0.8))
     # the wave: line joining the balls in order of length
     if rec["mecanique"].get("lien"):
         path = R.skia.Path()
         path.moveTo(*pos[0])
         for k in range(1, n):
             path.lineTo(*pos[k])
-        pl = R.peinture(blanc, 0.28, trait=3)
+        pl = R.paint_of(white, 0.28, stroke=3)
         pl.setStrokeJoin(R.skia.Paint.kRound_Join)
         c.drawPath(path, pl)
     # hits on the line: expanding ring (one sound = one flash)
     for k in range(n):
         f = meta["freqs"][k]
         tt = min(t, gamma)
-        t_touche = math.floor(tt * f + 1e-9) / f
-        dt = t - t_touche
+        t_touched = math.floor(tt * f + 1e-9) / f
+        dt = t - t_touched
         if 0 <= dt < 0.4:
             a = 1 - dt / 0.4
             xl, yl = position(g, k, 1.0)
-            c.drawCircle(xl, yl, rb * (1.1 + 1.8 * dt / 0.4), R.peinture(cols[k], 0.75 * a, trait=3))
+            c.drawCircle(xl, yl, rb * (1.1 + 1.8 * dt / 0.4), R.paint_of(cols[k], 0.75 * a, stroke=3))
     # trails then balls
     k_tr = max(6, int(st.get("trainee", 10) or 0))
     for k in range(n):
-        if not fini:
+        if not is_done:
             pts = [position(g, k, enr.frames[f]["s"][k]) for f in range(max(0, i - k_tr), i)]
-            R.trainee(c, pts, rb, cols[k], alpha=0.4)
+            R.trail_len(c, pts, rb, cols[k], alpha=0.4)
     for k in range(n):
         x, y = pos[k]
-        R.balle(c, x, y, rb, cols[k], lueur=True, reflet=True, contour="#ffffff" if clair else None)
+        R.ball(c, x, y, rb, cols[k], glow_fx=True, reflet=True, outline="#ffffff" if light else None)
     # finale: glow on all the balls
-    if fini:
+    if is_done:
         dt = t - gamma
         a = max(0.0, 1 - dt / 1.2)
         for k in range(n):
             x, y = pos[k]
             R.halo(c, x, y, rb * (1.6 + 0.8 * a), cols[k], 0.5 + 0.5 * a)
-    R.accroche(c, rec, y0=250)
-    _barre(c, rec, meta, t, pal, blanc)
-    if fini:
+    R.hook(c, rec, y0=250)
+    _bar(c, rec, meta, t, pal, white)
+    if is_done:
         dt = t - gamma
         a = min(1.0, dt / 0.25)
-        ech = 1 + 0.08 * math.exp(-dt * 4) * math.cos(dt * 18)
-        fin_txt = txt.get("final") or "IN SYNC!"
-        taille = R.ajuster(fin_txt, 560, 140) * ech
+        sample_i = 1 + 0.08 * math.exp(-dt * 4) * math.cos(dt * 18)
+        end_text_lines = txt.get("final") or "IN SYNC!"
+        size_px = R.adjust(end_text_lines, 560, 140) * sample_i
         # on the side opposite the line (where there is no ball left)
         x_txt = 540 - g["cote"] * (60 if g["vue"] == "dessus" else 100)
         y_txt = 990 if g["vue"] == "dessus" else 1200
-        R.texte(c, fin_txt, x_txt, y_txt, taille, pal["accent"], noir, alpha=a)
+        R.draw_text(c, end_text_lines, x_txt, y_txt, size_px, pal["accent"], black, alpha=a)
 
 
-def _barre(c, rec, meta, t, pal, blanc):
+def _bar(c, rec, meta, t, pal, white):
     """Cycle bar under the pendulums: fills up to the realignment, markers at the patterns (1/2, 1/3...)."""
     gamma = meta["gamma"]
     x0, x1, y = 150.0, 850.0, 1500.0
     p = min(1.0, t / gamma)
-    fond = R.peinture(blanc, 0.14, trait=10)
-    fond.setStrokeCap(R.skia.Paint.kRound_Cap)
-    c.drawLine(x0, y, x1, y, fond)
-    plein = R.peinture(pal["accent"], 0.95, trait=10)
-    plein.setStrokeCap(R.skia.Paint.kRound_Cap)
+    backdrop = R.paint_of(white, 0.14, stroke=10)
+    backdrop.setStrokeCap(R.skia.Paint.kRound_Cap)
+    c.drawLine(x0, y, x1, y, backdrop)
+    full = R.paint_of(pal["accent"], 0.95, stroke=10)
+    full.setStrokeCap(R.skia.Paint.kRound_Cap)
     if p > 0.003:
-        c.drawLine(x0, y, x0 + (x1 - x0) * p, y, plein)
+        c.drawLine(x0, y, x0 + (x1 - x0) * p, y, full)
     for (a, b) in FRACTIONS:
         xf = x0 + (x1 - x0) * a / b
-        passe = p >= a / b
-        c.drawLine(xf, y - 16, xf, y + 16, R.peinture(blanc, 0.75 if passe else 0.35, trait=3))
-    c.drawCircle(x1, y, 13 if p < 1 else 17, R.peinture(pal["accent"] if p >= 1 else blanc, 0.95 if p >= 1 else 0.5))
+        passed = p >= a / b
+        c.drawLine(xf, y - 16, xf, y + 16, R.paint_of(white, 0.75 if passed else 0.35, stroke=3))
+    c.drawCircle(x1, y, 13 if p < 1 else 17, R.paint_of(pal["accent"] if p >= 1 else white, 0.95 if p >= 1 else 0.5))
 
 
 # ------------------------------------------------------------------ texts
 
-def accroches(m, rng):
+def hooks(m, rng):
     n, K0 = m["n"], m["K0"]
     cands = [
         f"{n} pendulums, {n} lengths. Wait until they line up again",
@@ -412,60 +412,60 @@ def accroches(m, rng):
         f"{n} pendulums let go together. Will they ever sync again?",
         f"{n} pendulums let go at once. Watch the line come back",
     ]
-    return [a for a in cands if len(R.lignes(a, 900, 64)) <= 2]
+    return [a for a in cands if len(R.rows_of(a, 900, 64)) <= 2]
 
 
-def legende(r):
+def caption(r):
     m = r["mecanique"]
     return f"At what second do all {m['n']} line up again? Guess before the end 👀"
 
 
-def _regler_son(r, rng, fixe=()):
+def _set_sound(r, rng, fixed=()):
     s = r["son"]
-    for cle, val in (("declencheurs", []), ("texture", False), ("revelation", False)):
-        if f"son.{cle}" not in fixe:
-            s[cle] = val                # own notes ("passage"), no ticks, no air revealed after Γ
-    if "son.instrument" in fixe:
+    for key, val in (("declencheurs", []), ("texture", False), ("revelation", False)):
+        if f"son.{key}" not in fixed:
+            s[key] = val                # own notes ("passage"), no ticks, no air revealed after Γ
+    if "son.instrument" in fixed:
         return
     m = r["mecanique"]
     ok = instruments_possibles(m)
     try:
-        from ..audio.samples import disponibles
-        dispo = set(disponibles())
+        from ..audio.samples import available
+        dispo = set(available())
     except Exception:
         dispo = set()
     ok = [i for i in ok if not i.startswith("vcsl_") or i in dispo] or ["marimba"]
     if s.get("instrument") not in ok:
-        poids = [2 if i == "vcsl_marimba" else 1 for i in ok]
-        s["instrument"] = rng.choices(ok, poids)[0]
+        weight = [2 if i == "vcsl_marimba" else 1 for i in ok]
+        s["instrument"] = rng.choices(ok, weight)[0]
     s.setdefault("instrument_final", "glass")
 
 
-def ajuster(r, rng):
+def adjust(r, rng):
     """Notes specific to the format: no recipe melody, no filler ticks."""
     s = r["son"]
     s["mode"] = "pentatonique"
     for k in ("teaser", "melodie", "progression"):
         s.pop(k, None)
-    _regler_son(r, rng)
+    _set_sound(r, rng)
 
 
-def normaliser(r, fixe, rng):
+def normalise(r, fixed, rng):
     """After the hand-fixed values (variant from another format that forces its instrument and mode): the format
     keeps its own notes and an instrument that holds the scale."""
-    _regler_son(r, rng, fixe)
+    _set_sound(r, rng, fixed)
     m = r["mecanique"]
-    if "son.instrument" in fixe and "mecanique.n" not in fixe:
+    if "son.instrument" in fixed and "mecanique.n" not in fixed:
         # forced instrument: keep as many pendulums as its range has distinct notes (the hook text,
         # computed right after, follows)
-        tient = [n for n in (12, 15, 16, 18, 20, 24) if _base({**m, "n": n}, r["son"]["instrument"]) is not None]
-        if tient and m["n"] not in tient:
-            m["n"] = max(tient)
+        holds = [n for n in (12, 15, 16, 18, 20, 24) if _base_setup({**m, "n": n}, r["son"]["instrument"]) is not None]
+        if holds and m["n"] not in holds:
+            m["n"] = max(holds)
     if m["n"] > 18 and m.get("vue") == "face":   # in front view, beyond 18 balls they touch
-        if "mecanique.vue" in fixe and "mecanique.n" not in fixe:
+        if "mecanique.vue" in fixed and "mecanique.n" not in fixed:
             m["n"] = 18
-        elif "mecanique.vue" not in fixe:
+        elif "mecanique.vue" not in fixed:
             m["vue"] = "dessus"
-    lo, hi = bornes_K0(m["n"])
-    if not lo <= m["K0"] <= hi and "mecanique.K0" not in fixe:
+    lo, hi = K0_bounds(m["n"])
+    if not lo <= m["K0"] <= hi and "mecanique.K0" not in fixed:
         m["K0"] = rng.randint(lo, hi)            # n fixed by hand: K0 brought back within its bounds (the hook follows)

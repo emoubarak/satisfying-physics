@@ -28,12 +28,12 @@ def ok(cond, msg):
 
 old = TMP / "renders" / "v1"
 old.mkdir(parents=True)
-r = RC.tirer("arena", 7)
+r = RC.draw("arena", 7)
 r["format"] = "arene"
 (old / "recette.json").write_text(json.dumps(r))
 new = TMP / "renders" / "v2"
 new.mkdir()
-RC.sauver(RC.tirer("pendulums", 3), new)
+RC.save(RC.draw("pendulums", 3), new)
 
 journal.publish("v1", "https://x/1")
 journal.publish("v2", "https://x/2")
@@ -54,7 +54,7 @@ ok(journal.stats().startswith("2 of 2"), "stats reads one JSON line per URL")
 rows = journal.read()
 ok(all(x["vues"] == "2000" and x["favoris"] == "4" for x in rows), "English number names are accepted")
 ok(len((TMP / "journal-releves.tsv").read_text().splitlines()) == 3, "each reading keeps its history line")
-ok("2 videos with numbers" in journal.analyse() and "no verdict" in journal.analyse(), "analysis, no verdict under 5")
+ok("2 videos with numbers" in journal.analyze() and "no verdict" in journal.analyze(), "analysis, no verdict under 5")
 
 header = (TMP / "journal.tsv").read_text().splitlines()[0].split("\t")
 ok("views" in header and "hook" in header and "vues" not in header, "a new journal has English columns")
@@ -80,8 +80,8 @@ ok(hooks.refresh() is None and not (TMP / "blocked-hooks.txt").exists(), "withou
 (TMP / "watch" / "videos.tsv").write_text("caption\nOnly one colour will remain #fyp\nshort #x\n")
 os.environ["SP_HOOK_SOURCES"] = f"list.txt{os.pathsep}watch/*.tsv"
 hooks.refresh()
-ok(not RC.accroche_libre("Can this marble survive the maze?"), "a hook from a text source is refused")
-ok(not RC.accroche_libre("Only one colour will remain"), "a caption from a TSV source is refused")
+ok(not RC.hook_is_free("Can this marble survive the maze?"), "a hook from a text source is refused")
+ok(not RC.hook_is_free("Only one colour will remain"), "a caption from a TSV source is refused")
 ok("short" not in (TMP / "blocked-hooks.txt").read_text(), "short captions are not hooks")
 
 out = subprocess.run([sys.executable, "-W", "ignore", "-m", "sp.cli", "analyse"], cwd=ROOT, capture_output=True, text=True)

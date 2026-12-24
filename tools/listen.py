@@ -20,7 +20,7 @@ import soundfile as sf
 
 SR = 48000
 FPS = 60
-NOMS = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
+NAMES_LIST = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
 
 
 def audio(mp4):
@@ -36,11 +36,11 @@ def spectrum(x, a, b, n=1 << 14):
     return X, np.fft.rfftfreq(n, 1 / SR)
 
 
-def note_energy(x, a, b, midi):
+def note_energy(x, a, b, midi_note):
     X, f = spectrum(x, a, b)
     if X is None:
         return 0.0
-    f0 = 440 * 2 ** ((midi - 69) / 12)
+    f0 = 440 * 2 ** ((midi_note - 69) / 12)
     e = 0.0
     for h in (1, 2, 4):                                  # fundamental and nearby partials (marimba: 1, 4)
         ok = (f > f0 * h * 2 ** (-1 / 24)) & (f < f0 * h * 2 ** (1 / 24))
@@ -70,39 +70,39 @@ def main(folder):
         k = "revelation" if nte["revelation"] else "melodie"
         tp = nte["t"] - 1.0 / FPS                      # the mixer places the sound one frame early (frame i = state (i+1)/fps)
         res[k]["planned"] += 1
-        avant = note_energy(x, tp - 0.045, tp - 0.005, nte["midi"])
-        apres = note_energy(x, tp, tp + 0.03, nte["midi"])
-        if apres > 4 * avant:                          # +6 dB
+        before_it = note_energy(x, tp - 0.045, tp - 0.005, nte["midi"])
+        after = note_energy(x, tp, tp + 0.03, nte["midi"])
+        if after > 4 * before_it:                          # +6 dB
             res[k]["attack"] += 1
         c = pitch_class(x, tp)
         if c == nte["midi"] % 12:
             res[k]["right_note"] += 1
         if k == "revelation":
-            detail.append(f"{nte['t']:.2f}s {NOMS[nte['midi'] % 12]}->{NOMS[c] if c is not None else '?'}")
-    decalage = None
+            detail.append(f"{nte['t']:.2f}s {NAMES_LIST[nte['midi'] % 12]}->{NAMES_LIST[c] if c is not None else '?'}")
+    offset_by = None
     wav = d / "audio.wav"
     if wav.exists():
         w, _ = sf.read(wav)
         a = w[SR * 20:SR * 25, 0]
         lags = range(-2400, 2401, 4)
-        decalage = max(lags, key=lambda L: float(np.dot(a, st[SR * 20 + L:SR * 25 + L, 0])))
-    cretes = [round(20 * np.log10(np.abs(st[:, c]).max() + 1e-12), 2) for c in (0, 1)]
+        offset_by = max(lags, key=lambda L: float(np.dot(a, st[SR * 20 + L:SR * 25 + L, 0])))
+    peaks_db = [round(20 * np.log10(np.abs(st[:, c]).max() + 1e-12), 2) for c in (0, 1)]
     sat = int(np.sum(np.abs(st) > 10 ** (-0.1 / 20)))
-    clics = 0
+    clicks = 0
     for c in (0, 1):
         d2 = np.abs(np.diff(st[:, c], 2))
         local = np.sqrt(np.convolve(st[:, c] ** 2, np.ones(480) / 480, mode="same"))[2:]
-        clics += int(np.sum((d2 > 0.3) & (local < 0.05)))
+        clicks += int(np.sum((d2 > 0.3) & (local < 0.05)))
     env = np.sqrt(np.convolve(x ** 2, np.ones(4800) / 4800, mode="same"))[::480]
-    plus_long = cur = 0
+    longest = cur = 0
     for v in env < 10 ** (-50 / 20):
         cur = cur + 1 if v else 0
-        plus_long = max(plus_long, cur)
-    rapport = {"melody_notes": res["melodie"], "reveal_notes": res["revelation"], "reveal_detail": detail,
-               "mp4_wav_offset_samples": decalage, "channel_peaks_dbfs": cretes,
-               "clipped_samples": sat, "suspect_clicks": clics, "longest_silence_s": round(plus_long * 0.01, 2)}
-    (d / "listen.json").write_text(json.dumps(rapport, ensure_ascii=False, indent=1))
-    print(json.dumps({k: v for k, v in rapport.items() if k != "reveal_detail"}, ensure_ascii=False))
+        longest = max(longest, cur)
+    report = {"melody_notes": res["melodie"], "reveal_notes": res["revelation"], "reveal_detail": detail,
+               "mp4_wav_offset_samples": offset_by, "channel_peaks_dbfs": peaks_db,
+               "clipped_samples": sat, "suspect_clicks": clicks, "longest_silence_s": round(longest * 0.01, 2)}
+    (d / "listen.json").write_text(json.dumps(report, ensure_ascii=False, indent=1))
+    print(json.dumps({k: v for k, v in report.items() if k != "reveal_detail"}, ensure_ascii=False))
     print("reveal:", " ".join(detail))
 
 

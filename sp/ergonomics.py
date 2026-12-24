@@ -31,7 +31,7 @@ def images(mp4):
     return np.frombuffer(r.stdout[: n * W * H * 3], dtype=np.uint8).reshape(n, H, W, 3).astype(np.float32)
 
 
-def attaques(mp4):
+def attacks(mp4):
     r = subprocess.run(["ffmpeg", "-v", "error", "-i", str(mp4), "-ac", "1", "-ar", str(SR), "-f", "f32le", "-"],
                        capture_output=True)
     x = np.frombuffer(r.stdout, dtype=np.float32)
@@ -46,35 +46,35 @@ def attaques(mp4):
     return np.array(pics), len(x) / SR
 
 
-def rang(a):
+def rank_i(a):
     return np.argsort(np.argsort(a)).astype(float)
 
 
-def analyser(mp4):
+def analyse_video(mp4):
     im = images(mp4)
     n = len(im)
     d = n / FPS
     diff = np.abs(np.diff(im, axis=0)).mean(axis=3)                  # (n-1, H, W)
     act = diff.mean(axis=(1, 2))                                      # activity per frame
-    par_s = [float(act[int(s * FPS):int((s + 1) * FPS)].mean()) for s in range(int(d))] if n > FPS else [0.0]
+    per_second = [float(act[int(s * FPS):int((s + 1) * FPS)].mean()) for s in range(int(d))] if n > FPS else [0.0]
     med = float(np.median(act)) + 1e-9
-    calme = act < 0.15 * med
-    plus_long = cur = 0
-    for v in calme:
+    calm = act < 0.15 * med
+    longest = cur = 0
+    for v in calm:
         cur = cur + 1 if v else 0
-        plus_long = max(plus_long, cur)
-    lisse = np.convolve(act, np.ones(3 * FPS) / (3 * FPS), mode="same")
-    pic = float(np.argmax(lisse) / max(1, len(lisse)))
-    pente = float(np.corrcoef(rang(np.arange(len(par_s))), rang(np.array(par_s)))[0, 1]) if len(par_s) > 3 else 0.0
+        longest = max(longest, cur)
+    smoothed = np.convolve(act, np.ones(3 * FPS) / (3 * FPS), mode="same")
+    pic = float(np.argmax(smoothed) / max(1, len(smoothed)))
+    slope = float(np.corrcoef(rank_i(np.arange(len(per_second))), rank_i(np.array(per_second)))[0, 1]) if len(per_second) > 3 else 0.0
     # where the screen moves
     m = diff.sum(axis=0)
     m = m / (m.sum() + 1e-9)
     ys, xs = np.mgrid[0:H, 0:W]
     cy, cx = float((m * ys).sum() / H), float((m * xs).sum() / W)
     sx, sy = W / 1080, H / 1920
-    haut = m[: int(120 * sy)].sum()
-    droite = m[int(700 * sy):int(1500 * sy), int(930 * sx):].sum()
-    bas = m[int(1560 * sy):].sum()
+    high = m[: int(120 * sy)].sum()
+    right = m[int(700 * sy):int(1500 * sy), int(930 * sx):].sum()
+    low = m[int(1560 * sy):].sum()
     # colour and contrast (on 20 evenly spread frames)
     idx = np.linspace(0, n - 1, min(20, n)).astype(int)
     cf, ct = [], []
@@ -84,26 +84,26 @@ def analyser(mp4):
         cf.append(np.sqrt(rg.std() ** 2 + yb.std() ** 2) + 0.3 * np.sqrt(rg.mean() ** 2 + yb.mean() ** 2))
         lum = 0.2126 * r + 0.7152 * g + 0.0722 * b
         ct.append(lum.std() / 255)
-    pics, da = attaques(mp4)
+    pics, da = attacks(mp4)
     tr = lambda a, b: round(float(np.sum((pics >= a) & (pics < b)) / max(1e-9, b - a)), 2)
     # "end" = just before the peak (80 to 92 % of the video), not the last seconds (often the party after the finale)
-    son = {"attaques_par_s_debut5": tr(0, 5), "attaques_par_s_milieu": tr(da / 2 - 2.5, da / 2 + 2.5),
+    sound = {"attaques_par_s_debut5": tr(0, 5), "attaques_par_s_milieu": tr(da / 2 - 2.5, da / 2 + 2.5),
            "attaques_par_s_fin5": tr(0.8 * da, 0.92 * da)}
     if len(pics):
         h, _ = np.histogram(pics, bins=max(1, int(da)), range=(0, da))
         hl = np.convolve(h, np.ones(3) / 3, mode="same")
-        son["pic_densite_son"] = round(float(np.argmax(hl) / len(hl)), 2)
+        sound["pic_densite_son"] = round(float(np.argmax(hl) / len(hl)), 2)
     res = {
         "video": str(mp4), "duree_s": round(d, 1),
         "mouvement_1re_s": round(float(act[:FPS].mean() / med), 2),
-        "plus_long_temps_mort_s": round(plus_long / FPS, 1),
-        "escalade_activite": round(pente, 2), "pic_activite": round(pic, 2),
-        "activite_par_s": [round(v / med, 2) for v in par_s],
+        "plus_long_temps_mort_s": round(longest / FPS, 1),
+        "escalade_activite": round(slope, 2), "pic_activite": round(pic, 2),
+        "activite_par_s": [round(v / med, 2) for v in per_second],
         "centre_action_y": round(cy, 2), "centre_action_x": round(cx, 2),
-        "mouvement_sous_interface": {"haut": round(float(haut), 3), "droite_boutons": round(float(droite), 3),
-                                     "bas_legende": round(float(bas), 3)},
+        "mouvement_sous_interface": {"haut": round(float(high), 3), "droite_boutons": round(float(right), 3),
+                                     "bas_legende": round(float(low), 3)},
         "couleur_hasler": round(float(np.mean(cf)), 1), "contraste_rms": round(float(np.mean(ct)), 3),
-        **son,
+        **sound,
     }
     Path(str(mp4)).with_suffix(".ergonomics.json").write_text(json.dumps(res, ensure_ascii=False, indent=1))
     return res
@@ -111,7 +111,7 @@ def analyser(mp4):
 
 # mouvement_1re_s: low threshold (0.1), motion from frame 0 is enough. The escalation targets are heuristics:
 # rising activity, a peak late in the video and many more sounds at the end than at the start.
-CIBLES = {
+TARGETS = {
     "escalade": {"escalade_activite_min": 0.3, "pic_activite_min": 0.75, "ratio_son_fin_debut_min": 1.8},
     "ordre": {},
     "commun": {"plus_long_temps_mort_max": 1.5, "mouvement_1re_s_min": 0.1, "droite_boutons_max": 0.03,
@@ -119,9 +119,9 @@ CIBLES = {
 }
 
 
-def juger(res, famille):
+def judge(res, family):
     """Gaps to the targets (list of sentences). famille: "escalade" or "ordre"."""
-    c = {**CIBLES["commun"], **CIBLES.get(famille, {})}
+    c = {**TARGETS["commun"], **TARGETS.get(family, {})}
     e = []
     if res["plus_long_temps_mort_s"] > c["plus_long_temps_mort_max"]:
         e.append(f"dead time of {res['plus_long_temps_mort_s']} s (max {c['plus_long_temps_mort_max']})")

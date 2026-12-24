@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from sp.ergonomics import analyser  # noqa: E402
+from sp.ergonomics import analyse_video  # noqa: E402
 
 NAMES = {"duree_s": "duration_s", "mouvement_1re_s": "motion_first_second", "plus_long_temps_mort_s": "longest_dead_time_s",
          "escalade_activite": "activity_escalation", "pic_activite": "activity_peak", "centre_action_y": "action_centre_y",
@@ -23,4 +23,4 @@ def english(x):
 
 
 for v in sys.argv[1:]:
-    print(json.dumps(english(analyser(v)), ensure_ascii=False))
+    print(json.dumps(english(analyse_video(v)), ensure_ascii=False))

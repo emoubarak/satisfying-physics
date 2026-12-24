@@ -25,18 +25,18 @@ def hue(t, s=0.85, v=1.0):
     return "#%02x%02x%02x" % (int(r * 255), int(g * 255), int(b * 255))
 
 
-def couleur_objet(palette, i, n=None):
+def object_colour(palette, i, n=None):
     p = PALETTES[palette]
     if p["objets"] == "hue":
         return hue(i / max(1, n or 12))
     return p["objets"][i % len(p["objets"])]
 
 
-def claire(palette):
+def light_colour(palette):
     return palette == "creme"
 
 
-NOMS_COULEURS = {
+COLOUR_NAMES = {
     "#ff2e88": "PINK", "#00e5ff": "CYAN", "#ffe600": "YELLOW", "#7cff4f": "GREEN", "#b14cff": "PURPLE",
     "#ff8a00": "ORANGE", "#ff5e62": "RED", "#ff9966": "ORANGE", "#ffd166": "YELLOW", "#ef476f": "PINK",
     "#00d4ff": "BLUE", "#4dffb8": "MINT", "#7aa2ff": "BLUE", "#e63946": "RED", "#1d3557": "NAVY",
@@ -45,16 +45,16 @@ NOMS_COULEURS = {
 }
 
 
-def nom_couleur(hexa):
+def colour_name(hexa):
     """English name of a colour (lookup table, otherwise from its hue): "PINK WINS!"."""
-    if hexa.lower() in NOMS_COULEURS:
-        return NOMS_COULEURS[hexa.lower()]
+    if hexa.lower() in COLOUR_NAMES:
+        return COLOUR_NAMES[hexa.lower()]
     r, g, b = hex_rgb(hexa)
     h, s, v = colorsys.rgb_to_hsv(r, g, b)
     if s < 0.2:
         return "WHITE" if v > 0.6 else "GREY"
-    for borne, nom in ((0.04, "RED"), (0.11, "ORANGE"), (0.18, "YELLOW"), (0.45, "GREEN"), (0.54, "CYAN"),
+    for bound, name_of in ((0.04, "RED"), (0.11, "ORANGE"), (0.18, "YELLOW"), (0.45, "GREEN"), (0.54, "CYAN"),
                        (0.7, "BLUE"), (0.8, "PURPLE"), (0.95, "PINK"), (1.01, "RED")):
-        if h < borne:
-            return nom
+        if h < bound:
+            return name_of
     return "RED"

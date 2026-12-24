@@ -101,5 +101,5 @@ PROGRESSIONS = {
 PENTA = [0, 2, 4, 7, 9]
 
 
-def gamme_pentatonique(base=60, octaves=3):
+def pentatonic_scale(base=60, octaves=3):
     return [base + 12 * o + d for o in range(octaves) for d in PENTA] + [base + 12 * octaves]
