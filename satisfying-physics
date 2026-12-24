@@ -45,12 +45,12 @@ def python():
 
 
 def checks(cfg):
-    out = [("ok", name, shutil.which(name)) if shutil.which(name) else ("warning", name, "not found: needed to render")
+    out = [("ok", name, shutil.which(name)) if shutil.which(name) else ("failure", name, "not found: needed to render")
            for name in ("ffmpeg", "ffprobe")]
     code = "import skia, numpy, scipy, soundfile, pyloudnorm, pymunk"
     done = subprocess.run([python(), "-c", code], capture_output=True)
     out.append(("ok", "python modules", python()) if done.returncode == 0 else
-               ("warning", "python modules", "missing: run ./installer.sh"))
+               ("failure", "python modules", "missing: run ./installer.sh"))
     return out
 
 
