@@ -36,6 +36,7 @@ The GIF above (no sound) shows five seconds of two recordings made with `./sim b
 
 - Linux (the only system it was run on), Python 3.12, [uv](https://github.com/astral-sh/uv) for the installer
 - `ffmpeg` and `ffprobe` with libx264
+- `libEGL.so.1`, which skia loads: present on a desktop; on a server or in a container install `libegl1` (Debian, Ubuntu) or `libglvnd-egl` (Fedora)
 - `git`, only to download the optional recorded instruments
 
 ### Steps
