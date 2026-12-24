@@ -1,0 +1,787 @@
+{
+ "escape": {
+  "format": "escape",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 62.5,
+  "mecanique": {
+   "anneaux": 16,
+   "r_min": 85,
+   "r_max": 470,
+   "ep": 8.0,
+   "trou_deg": 28,
+   "trou_var": 6,
+   "omega": 0.6,
+   "sens": "meme",
+   "omega_pente": -0.3,
+   "spirale_deg": 0,
+   "balles": 3,
+   "r_balle": 14,
+   "grossit": 0,
+   "g": 1100,
+   "vmin": 700,
+   "vmax": 3000,
+   "bruit": 0.02,
+   "trou_pente": 0.6,
+   "boost": 1.02,
+   "chrono": 60,
+   "issue": "juste"
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "arcenciel",
+   "motif": "grille",
+   "trainee": 0,
+   "teinte0": 0.75,
+   "etendue": 0.35
+  },
+  "son": {
+   "declencheurs": [
+    "rebond"
+   ],
+   "mode": "combo",
+   "melodie": "roi_montagne",
+   "instrument": "glass",
+   "reverb": 0.28,
+   "acceleration": 0.6
+  },
+  "texte": {
+   "langue": "en",
+   "style": "simple",
+   "accroche": "Which color escapes first?"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Which color makes it out first? Pick one before you watch 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#bouncingball",
+   "#oddlysatisfying"
+  ]
+ },
+ "arena": {
+  "format": "arena",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "regle": "chrono",
+   "R": 360,
+   "ep": 18,
+   "trou_deg": 34,
+   "omega": 0.9,
+   "T": 4,
+   "r_balle": 24,
+   "naissances": 2,
+   "recharge": 1.2,
+   "p_naissance": 0.5,
+   "g": 1000,
+   "vmin": 650,
+   "vmax": 2800,
+   "bruit": 0.03,
+   "plafond": 90,
+   "fin_avant": 4.0
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "ocean",
+   "motif": "grille",
+   "trainee": 0,
+   "teinte0": 0.15,
+   "etendue": 0.35
+  },
+  "son": {
+   "declencheurs": [
+    "rebond"
+   ],
+   "mode": "combo",
+   "melodie": "roi_montagne",
+   "instrument": "pluck",
+   "reverb": 0.2,
+   "acceleration": 0.6
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "4 seconds to get out, or it freezes forever"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "More escaped or more trapped? Guess before the end 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#bouncingball",
+   "#oddlysatisfying"
+  ]
+ },
+ "merge": {
+  "format": "merge",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "K": 9,
+   "RB": 390,
+   "r1": 15,
+   "ratio": 1.2,
+   "intervalle": 0.22,
+   "niveaux_chute": null,
+   "aimant": 1200,
+   "g": 1600,
+   "rebond": 0.25,
+   "frottement": 0.4,
+   "fin_apres": 4.5
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "neon",
+   "motif": "degrade",
+   "trainee": 0,
+   "teinte0": 0.0,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [
+    "fusion"
+   ],
+   "mode": "melodie",
+   "melodie": "shchedryk",
+   "instrument": "cloche",
+   "reverb": 0.12,
+   "acceleration": 0.6,
+   "teaser": 9,
+   "ecart_melodie": 0.18,
+   "niveau_prioritaire": 7
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "2 + 2 = 4... all the way to 512?"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Will it make 512 before the end? Guess first 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#guessthesong",
+   "#2048"
+  ]
+ },
+ "pendulums": {
+  "format": "pendulums",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "n": 15,
+   "K0": 55,
+   "A": 355,
+   "gamme": "majeure",
+   "tonique": 0,
+   "vue": "face",
+   "cote": 1,
+   "lien": false,
+   "fin": 2.0,
+   "fin_jeu": 0.8
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "neon",
+   "motif": "degrade",
+   "trainee": 0,
+   "teinte0": 0.0,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "pentatonique",
+   "instrument": "kalimba",
+   "reverb": 0.12,
+   "acceleration": 0.0,
+   "texture": false,
+   "revelation": false,
+   "instrument_final": "glass"
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "15 pendulums let go at once. Watch the line come back"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "At what second do all 15 line up again? Guess before the end 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#pendulumwave",
+   "#polyrhythm"
+  ]
+ },
+ "metronomes": {
+  "format": "metronomes",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "colonnes": 4,
+   "rangees": 5,
+   "dispersion": 0.018,
+   "bpm": 100,
+   "montee": 2.0,
+   "mult": 0.6,
+   "cible": 0.955,
+   "verrou": 5.0,
+   "amplitude": 26,
+   "deplacement": 16,
+   "corps": "uni",
+   "tic": "clic",
+   "note_base": 76
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "pastel",
+   "motif": "degrade",
+   "trainee": 0,
+   "teinte0": 0.55,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "metronome",
+   "instrument": "clic",
+   "reverb": 0.27,
+   "acceleration": 0.0,
+   "texture": false,
+   "revelation": false,
+   "instrument_final": "cloche",
+   "gains": {
+    "battement": 1.0,
+    "victoire": 0.45
+   }
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "20 metronomes start at random. Give them a minute"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Which one will be the last to join the beat? Guess before the end 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#metronome",
+   "#synchronization"
+  ]
+ },
+ "dominoes": {
+  "format": "dominoes",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "trace": "droit",
+   "facteur": 1.3,
+   "groupe": 1,
+   "N": 75,
+   "ratio": 6.0,
+   "ecart": 0.5,
+   "jitter": 0.05,
+   "frott": 0.5,
+   "accel": 3.0,
+   "ralenti_n": 3,
+   "ralenti": 2.5,
+   "vitesse": 0.14248,
+   "fin_apres": 1.6,
+   "couleurs": "degrade",
+   "sol": "ligne",
+   "instrument": "marimba"
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "ocean",
+   "motif": "degrade",
+   "trainee": 6,
+   "teinte0": 0.0,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "dominos",
+   "instrument": "marimba",
+   "reverb": 0.28,
+   "acceleration": 0.6,
+   "texture": false,
+   "revelation": false,
+   "instrument_final": "glass",
+   "gains": {
+    "contact": 0.3,
+    "note": 1.0,
+    "grave": 0.75,
+    "crash": 1.0,
+    "contact2": 0.3,
+    "victoire": 0.7
+   },
+   "reverb_duree": 2.2
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "Can a tiny domino take down one 270 million times its size?"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Does the tiny first domino really bring down #75? Guess before the end 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#dominoes",
+   "#chainreaction"
+  ]
+ },
+ "galton": {
+  "format": "galton",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "rangees": 11,
+   "pas": 40,
+   "r_bille": 4.5,
+   "r_clou": 8.5,
+   "billes": 550,
+   "intervalle": 0.075,
+   "rebond": 0.3,
+   "saut": 0.11,
+   "bond": 6.0,
+   "g": 1800,
+   "instrument_clou": "glass",
+   "instrument_case": "bois",
+   "fin_apres": 2.5
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "arcenciel",
+   "motif": "degrade",
+   "trainee": 0,
+   "teinte0": 0.0,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "melodie",
+   "melodie": "fur_elise",
+   "instrument": "cloche",
+   "reverb": 0.12,
+   "acceleration": 0.6,
+   "teaser": 9,
+   "texture": false,
+   "ecart_texture": 0.05
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "Guess where 550 balls will land"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Which bin gets the most balls? Guess before it fills 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#guessthesong",
+   "#galtonboard"
+  ]
+ },
+ "race": {
+  "format": "race",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "N": 7,
+   "r": 21,
+   "trace": "zigzag",
+   "piege": "trappe",
+   "obstacles": "clous",
+   "pente0": 10.0,
+   "pente1": 15.0,
+   "rangees": 16,
+   "longueur": 1.0,
+   "clous": 1.0,
+   "plan": 953894,
+   "acceleration": 1.5,
+   "fin": 2.6,
+   "tonique": 0
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "ocean",
+   "motif": "grille",
+   "trainee": 0,
+   "teinte0": 0.15,
+   "etendue": 0.35
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "course",
+   "instrument": "pluck",
+   "reverb": 0.2,
+   "acceleration": 2.5,
+   "texture": false,
+   "revelation": false,
+   "ecart_texture": 0.04,
+   "instrument_final": "glass",
+   "gains": {
+    "depart": 0.8,
+    "choc": 0.75,
+    "clac": 0.5,
+    "casse": 1.0,
+    "elimine": 1.0,
+    "tete": 0.8,
+    "porte": 0.7,
+    "arrivee": 1.0,
+    "arrivee2": 0.7,
+    "victoire": 0.8
+   },
+   "casse_gain": 0.6
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "7 marbles, 1 winner. Which color is yours?"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Pick one of the 7 before the gate opens. Did yours make the final? 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#marblerace",
+   "#marblerun"
+  ]
+ },
+ "territory": {
+  "format": "territory",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "K": 2,
+   "N": 64,
+   "disposition": "bandes",
+   "couleurs": "neon",
+   "balles0": 2,
+   "v0": 1.0,
+   "acc": 0.5,
+   "regle": "remontee",
+   "pas_renfort": 5.0,
+   "bonus": 0.4,
+   "frein": 0.8,
+   "max_balles": 9,
+   "tache0": 2.5,
+   "tache1": 4.0,
+   "sprint": 12.0,
+   "forme": 1.6,
+   "seuil_elim": 0.015,
+   "vague": 0.7,
+   "fin": 2.6,
+   "r_px": 13,
+   "tonique": 5
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "neon",
+   "motif": "degrade",
+   "trainee": 0,
+   "teinte0": 0.75,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "territoire",
+   "instrument": "marimba",
+   "reverb": 0.28,
+   "acceleration": 0.0,
+   "texture": false,
+   "revelation": false,
+   "ecart_texture": 0.04,
+   "instrument_final": "glass",
+   "gains": {
+    "conquete": 0.55,
+    "tete": 0.95,
+    "renfort": 0.7,
+    "elimination": 1.0,
+    "casse": 0.8,
+    "eclat": 0.6,
+    "vague": 0.75,
+    "victoire": 1.0,
+    "apparition": 0.5
+   },
+   "casse_gain": 0.45
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "Each ball paints the map. Pick your color"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Team pink or team cyan? Call the winner before the red line closes 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#pongwars",
+   "#territorywar"
+  ]
+ },
+ "duel": {
+  "format": "duel",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "arme_a": "HAMMER",
+   "arme_b": "SCYTHE",
+   "couleur_a": "#3dff9e",
+   "couleur_b": "#ff2e88",
+   "arene": "carre",
+   "escalade": "vitesse",
+   "pas": 0.012,
+   "pv": 800,
+   "rayon": 64,
+   "v0": 400,
+   "rampe": 0.6,
+   "attirance": 1.6,
+   "equilibre": 1.0
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "ocean",
+   "motif": "grille",
+   "trainee": 0,
+   "teinte0": 0.15,
+   "etendue": 0.35
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "duel",
+   "instrument": "pluck",
+   "reverb": 0.3,
+   "acceleration": 0.6,
+   "texture": false,
+   "revelation": false,
+   "instrument_final": "glass",
+   "casse_gain": 0.9,
+   "gains": {
+    "impact": 0.5,
+    "touche": 0.85,
+    "choc": 0.7,
+    "mur": 0.6,
+    "bosse": 0.5,
+    "ko": 1.0,
+    "gong": 0.8,
+    "casse": 1.0,
+    "victoire": 0.75
+   },
+   "reverb_duree": 2.2
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "Every hit speeds both balls up. Hammer or Scythe?"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Hammer or Scythe? Call the winner before the KO 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#weaponball",
+   "#ballbattle"
+  ]
+ },
+ "chaos": {
+  "format": "chaos",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "depart": "equerre",
+   "th": [
+    90.0,
+    90.0
+   ],
+   "m": [
+    1.0,
+    1.0
+   ],
+   "L": [
+    1.0,
+    1.0
+   ],
+   "delta": 0.001,
+   "n": 500,
+   "cote": 1,
+   "jitter": 3.0,
+   "accel": 1.0,
+   "montee": 1.5,
+   "trainee": 12,
+   "tiges": true,
+   "tonique": 7,
+   "fin_texte": "BACK TO THE START"
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "neon",
+   "motif": "degrade",
+   "trainee": 0,
+   "teinte0": 0.55,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "chaos",
+   "instrument": "marimba",
+   "reverb": 0.22,
+   "acceleration": 0.0,
+   "texture": false,
+   "revelation": false,
+   "instrument_cable": "glass",
+   "instrument_final": "glass",
+   "gains": {
+    "depart": 1.0,
+    "passage": 1.0,
+    "note": 0.55,
+    "rupture": 0.85,
+    "rembobine": 0.6,
+    "victoire": 0.9
+   },
+   "reverb_duree": 2.0
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "500 pendulums, released 0.001° apart"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "At what second do all 500 break away? Guess before the end 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#doublependulum",
+   "#chaostheory"
+  ]
+ },
+ "sand": {
+  "format": "sand",
+  "graine_recette": 7,
+  "fps": 60,
+  "duree": 68,
+  "mecanique": {
+   "forme": "bocal",
+   "couches": 12,
+   "teintes": "bonbon",
+   "buses": 2,
+   "motif": "plat",
+   "coins": 3,
+   "debit": 3.5,
+   "frottement": 0.2,
+   "periode": [
+    6.5,
+    1.4
+   ],
+   "niveau": 0.1,
+   "instrument": "kalimba",
+   "eclat": "kalimba",
+   "tonique": 0,
+   "note_grain": 88,
+   "fin_apres": 2.2,
+   "avance": 1.5
+  },
+  "style": {
+   "anneaux": "degrade",
+   "balle": "#ffffff",
+   "lueur": true,
+   "palette": "neon",
+   "motif": "degrade",
+   "trainee": 0,
+   "teinte0": 0.75,
+   "etendue": 1.0
+  },
+  "son": {
+   "declencheurs": [],
+   "mode": "sable",
+   "instrument": "kalimba",
+   "reverb": 0.26,
+   "acceleration": 0.6,
+   "texture": false,
+   "revelation": false,
+   "instrument_final": "glass",
+   "ecart_texture": 0.055,
+   "gains": {
+    "grain": 0.6,
+    "picot": 0.5,
+    "eclat": 0.45,
+    "tape": 0.9,
+    "couche": 0.9,
+    "ouverture": 0.6,
+    "couvercle": 0.8,
+    "victoire": 0.85
+   },
+   "reverb_duree": 2.0
+  },
+  "texte": {
+   "langue": "en",
+   "style": "contour",
+   "accroche": "12 colors of sand. Will it fill to the line?"
+  },
+  "axes_testes": [],
+  "axes_fixes": [],
+  "legende": "Will it overflow or stop exactly at the line? Guess before it fills 👀",
+  "hashtags": [
+   "#satisfying",
+   "#physics",
+   "#simulation",
+   "#sandart",
+   "#fallingsand"
+  ]
+ }
+}

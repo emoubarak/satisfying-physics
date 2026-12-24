@@ -12,6 +12,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: pip install ruff && ruff check . satisfying-physics
       - run: python tests/test_cli.py
+      - run: python tests/test_recipe_keys.py
       - run: python tests/selftest.py
       - run: python tests/selftest_compilation.py
       - run: python tests/test_journal.py

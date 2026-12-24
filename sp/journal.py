@@ -1,12 +1,12 @@
 """Optional journal of the videos you posted, their public numbers, and which design choices did better.
 
 `./sim publish <id> <url>`, `./sim stats`, `./sim analyze`. The journal is <work folder>/journal.tsv; every reading of
-the numbers is also appended to journal-releves.tsv. Column names follow the recipe keys (partly French): vues = views,
-commentaires = comments, favoris = saves, partages = shares, abonnes = followers, accroche = hook.
+the numbers is also appended to journal-releves.tsv. A new journal has English columns (views, comments, saves, shares,
+followers, hook...). A journal of version 1.0 (French columns) is read the same way and keeps its own columns.
 
 This tool reads no platform by itself. `stats` runs the command in SP_STATS_COMMAND with the post URLs as arguments and
-reads one JSON object per line on its standard output: {"url": ..., "vues": ..., "likes": ..., ...} (English names
-views, comments, saves, shares and followers are accepted too). Nothing is posted anywhere.
+reads one JSON object per line on its standard output: {"url": ..., "views": ..., "likes": ..., ...} (the French names
+vues, commentaires, favoris, partages and abonnes are accepted too). Nothing is posted anywhere.
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ import statistics
 import subprocess
 from datetime import date
 
-from . import config
+from . import config, recipe_keys
 from . import recipe as RC
 
 COLS = ["id", "date_post", "url", "format", "axes_testes", "duree", "issue", "balles", "son_mode", "melodie",
@@ -33,6 +33,37 @@ ANALYSED = ["format", "regle", "duree", "issue", "balles", "son_mode", "melodie"
 HISTORY_COLS = ["id", "date_releve", "jours_apres_post", *NUMBERS]
 
 
+# engine column name -> column of a new journal. The engine keeps the 1.0 names in memory.
+FILE_COLS = {"date_post": "post_date", "axes_testes": "tested_axes", "duree": "duration", "issue": "outcome",
+             "balles": "balls", "son_mode": "sound_mode", "melodie": "melody", "regle": "rule",
+             "texte_style": "text_style", "accroche": "hook", "vues": "views", "commentaires": "comments",
+             "favoris": "saves", "partages": "shares", "abonnes": "followers", "date_releve": "read_date",
+             "retention_moy_s": "avg_retention_s", "pct_fin": "completion_pct", "jours_apres_post": "days_after_post"}
+ENGINE_COLS = {new: old for old, new in FILE_COLS.items()}
+
+
+def _french(file):
+    """True when `file` exists with the French columns of version 1.0: it is then written back that way."""
+    if not file.exists():
+        return False
+    with open(file, encoding="utf-8") as f:
+        header = f.readline().rstrip("\r\n").split("\t")
+    return any(name in FILE_COLS for name in header)
+
+
+def _append(file, columns, rows, header, french):
+    """`rows` (engine names) under the columns of the file's language."""
+    name = (lambda c: c) if french else (lambda c: FILE_COLS.get(c, c))
+    w = csv.DictWriter(file, fieldnames=[name(c) for c in columns], delimiter="\t", extrasaction="ignore")
+    if header:
+        w.writeheader()
+    for row in rows:
+        out = dict(row)
+        if not french and out.get("axes_testes"):
+            out["axes_testes"] = ",".join(recipe_keys.path_to_file(a) for a in out["axes_testes"].split(","))
+        w.writerow({name(k): v for k, v in out.items()})
+
+
 def path():
     return config.home() / "journal.tsv"
 
@@ -41,7 +72,7 @@ def read():
     if not path().exists():
         return []
     with open(path(), newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f, delimiter="\t"))
+        rows = [{ENGINE_COLS.get(k, k): v for k, v in row.items()} for row in csv.DictReader(f, delimiter="\t")]
     for row in rows:   # French and English format names are the same format
         if row.get("format"):
             row["format"] = RC.nom_format(row["format"])
@@ -50,10 +81,9 @@ def read():
 
 def write(rows):
     path().parent.mkdir(parents=True, exist_ok=True)
+    french = _french(path())
     with open(path(), "w", newline="", encoding="utf-8") as f:
-        w = csv.DictWriter(f, fieldnames=COLS, delimiter="\t", extrasaction="ignore")
-        w.writeheader()
-        w.writerows(rows)
+        _append(f, COLS, rows, True, french)
 
 
 def publish(vid, url, posted=None):
@@ -106,11 +136,9 @@ def stats():
         except ValueError:
             days = ""
         new = not history.exists()
+        french = _french(history) if not new else _french(path())
         with open(history, "a", newline="", encoding="utf-8") as f:
-            w = csv.DictWriter(f, fieldnames=HISTORY_COLS, delimiter="\t", extrasaction="ignore")
-            if new:
-                w.writeheader()
-            w.writerow({**row, "jours_apres_post": days})
+            _append(f, HISTORY_COLS, [{**row, "jours_apres_post": days}], new, french)
     write(rows)
     if out.returncode:
         print(out.stderr[-500:])
@@ -138,7 +166,7 @@ def analyse(min_n=5):
             groups.setdefault(row.get(axis, ""), []).append(row)
         if len(groups) < 2:
             continue
-        out.append(f"\n## {axis}")
+        out.append(f"\n## {FILE_COLS.get(axis, axis)}")
         for value, members in sorted(groups.items(), key=lambda kv: -statistics.median([score(x) for x in kv[1]])):
             verdict = "" if len(members) >= min_n else f"  (only {len(members)} video(s): no verdict)"
             out.append(f"- {value or '(empty)'}: n={len(members)}, median engagement "

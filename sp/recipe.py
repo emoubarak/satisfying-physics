@@ -17,7 +17,7 @@ import random
 from datetime import date
 from pathlib import Path
 
-from . import config
+from . import config, recipe_keys
 
 RACINE = config.ROOT
 RENDUS = config.renders()
@@ -136,10 +136,10 @@ def _verifier_fixe(fixe, r):
         val = str(_valeur(v))
         if ax in choix and val not in choix[ax]:
             aide = " Recorded instruments need ./sim samples download first." if val.startswith("vcsl_") else ""
-            raise ValueError(f"{ax}={val}: unknown value.{aide} Valid values: {', '.join(choix[ax])}")
+            raise ValueError(f"{recipe_keys.path_to_file(ax)}={val}: unknown value.{aide} Valid values: {', '.join(choix[ax])}")
         if ax not in DOCUMENTES and lire(r, ax) is None:
-            meca = ", ".join(sorted(k for k in r.get("mecanique", {}) if not k.startswith("_")))
-            print(f"warning: {ax} is not a setting of the {r['format']} format, it will probably have no effect "
+            meca = ", ".join(sorted(recipe_keys.MECHANICS.get(k, k) for k in r.get("mecanique", {}) if not k.startswith("_")))
+            print(f"warning: {recipe_keys.path_to_file(ax)} is not a setting of the {r['format']} format, it will probably have no effect "
                   f"(mechanics of this format: {meca})", file=sys.stderr)
 
 
@@ -159,6 +159,8 @@ def _mode_pour(fixe, son, rng):
 def tirer(fmt, graine, fixe=None, tester=None):
     """A complete recipe. fixe: {"path.axis": value} imposed by the user. tester: major axes changed on purpose."""
     rng = random.Random(graine)
+    fixe = {recipe_keys.path_to_engine(k): v for k, v in (fixe or {}).items()} or None
+    tester = [recipe_keys.path_to_engine(k) for k in tester or []]
     fmt = nom_format(fmt)
     mod = module(fmt)
     r = {
@@ -210,7 +212,7 @@ def _finaliser(r, rng, fixe, accroche_parent=None):
         return
     acc = [a for a in mod.accroches(r["mecanique"], rng) if accroche_libre(a)]
     if not acc:
-        raise ValueError(f"every hook of {r['format']} copies a blocked hook: write your own with --fix texte.accroche=...")
+        raise ValueError(f"every hook of {r['format']} copies a blocked hook: write your own with --fix text.hook=...")
     # a variant keeps its parent's hook when it still describes the video, otherwise it takes a correct one
     r["texte"]["accroche"] = accroche_parent if accroche_parent in acc else rng.choice(acc)
 
@@ -290,7 +292,7 @@ def nouvel_id():
 def sauver(r, dossier):
     dossier = Path(dossier)
     dossier.mkdir(parents=True, exist_ok=True)
-    (dossier / "recipe.json").write_text(json.dumps(r, ensure_ascii=False, indent=1))
+    (dossier / "recipe.json").write_text(json.dumps(recipe_keys.to_file(r), ensure_ascii=False, indent=1))
     return dossier / "recipe.json"
 
 
@@ -298,7 +300,7 @@ def charger(dossier):
     f = Path(dossier) / "recipe.json"
     if not f.exists() and (Path(dossier) / "recette.json").exists():
         f = Path(dossier) / "recette.json"     # render folders made before version 1.0.0
-    return json.loads(f.read_text())
+    return recipe_keys.to_engine(json.loads(f.read_text()))      # English keys, or the French ones of 1.0
 
 
 def variante(r, changements):
@@ -306,6 +308,7 @@ def variante(r, changements):
     duration and format settings computed again; a change of format starts from a new recipe that keeps the
     parent's sound and style."""
     import random as _r
+    changements = {recipe_keys.path_to_engine(k): v for k, v in changements.items()}
     graine = _r.SystemRandom().randrange(1, 10 ** 6)
     rng = _r.Random(graine)
     fmt = nom_format(changements.get("format", r["format"]))

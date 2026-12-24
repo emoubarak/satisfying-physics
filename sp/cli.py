@@ -79,7 +79,7 @@ def _kv(liste):
     for x in liste or []:
         k, sep, v = x.partition("=")
         if not k or not sep:
-            raise SystemExit(f"error: expected axis=value, got {x!r} (example: --fix son.melodie=ode_joie)")
+            raise SystemExit(f"error: expected axis=value, got {x!r} (example: --fix sound.melody=ode_joie)")
         out[k] = v
     return out
 
@@ -288,7 +288,7 @@ def main(argv=None):
         p.add_argument("--n", type=int, default=1, help="number of videos (default 1)")
         p.add_argument("--seed", "--graine", dest="graine", type=int, help="recipe seed, for a reproducible draw")
         p.add_argument("--fix", "--fixe", dest="fixe", nargs="*", default=[], metavar="AXIS=VALUE",
-                       help="impose values, e.g. son.melodie=ode_joie style.palette=ocean duree=65")
+                       help="impose values, e.g. sound.melody=ode_joie style.palette=ocean duration=65")
         p.add_argument("--test", "--tester", dest="tester", nargs="*", default=[], metavar="AXIS",
                        help="major axes you change on purpose (recorded in the recipe)")
         if lot:

@@ -56,7 +56,7 @@ satisfying-physics doctor
 ./sim batch --format pendulums --n 1 --seed 7  # draw, direct, render, check
 ./sim batch --format merge --seed 7 --preview  # 3 PNG frames and the sound instead of the video
 ./sim render <id>                              # render an already directed recipe
-./sim variant <id> --axis son.melodie=ode_joie # then: ./sim direct <new id> && ./sim render <new id>
+./sim variant <id> --axis sound.melody=ode_joie # then: ./sim direct <new id> && ./sim render <new id>
 ./sim compile <id1> <id2>                      # 16:9 compilation
 ./sim samples download                         # optional instruments, about 150 MB
 ```
@@ -78,15 +78,17 @@ A recording is a pickle file: only load the ones you produced yourself.
 
 ### Recipe keys
 
-Some internal names are French and are part of `--fix` and `--axis`:
+These names are used by `recipe.json`, `--fix` and `--axis`:
 
 | Key | Meaning |
 |---|---|
-| `duree` | length in seconds |
-| `mecanique.*` | physics and rules of the format |
-| `son.mode`, `son.melodie` | sound mode, melody |
-| `texte.accroche`, `texte.style` | hook (title on screen) and its style |
-| `style.motif`, `style.trainee`, `style.teinte0` | background pattern, trail length, starting hue |
+| `duration` | length in seconds |
+| `mechanics.*` | physics and rules of the format |
+| `sound.mode`, `sound.melody` | sound mode, melody |
+| `text.hook`, `text.style` | hook (title on screen) and its style |
+| `style.pattern`, `style.trail`, `style.start_hue` | background pattern, trail length, starting hue |
+
+Recipes, journals and command lines of version 1.0, with French keys (`mecanique.regle`, `son.melodie`, `duree`), are still accepted. Some values remain French names (`melodie`, `roi_montagne`): they are stored values.
 
 ### Compilation plan
 
@@ -145,6 +147,7 @@ External pages checked 2026-12-24.
 ```bash
 .venv/bin/python tests/selftest.py        # 54 checks on the engine
 .venv/bin/python tests/selftest_compilation.py  # 5 checks on compilation edge cases
+.venv/bin/python tests/test_recipe_keys.py     # English keys, files of 1.0
 .venv/bin/python tests/test_cli.py             # common verbs, config, engine setting
 .venv/bin/python tests/test_journal.py          # journal and hook sources
 ```
@@ -164,7 +167,7 @@ They need `ffmpeg` and no network. GitHub Actions runs the same commands (`.gith
 - Rendering is much slower than directing: a 68 s video took 104 s to render on a 16-thread x86 desktop (about 6 minutes of CPU time).
 - The score of the director is a set of heuristics written per format; it does not predict how a video performs.
 - A draw can fail: a take that starts with silence or misses its ending is rejected, and you run it again with another seed.
-- Recipe keys and many identifiers are in French.
+- Some stored values (sound modes, melody and pattern names) are French words.
 - `tools/listen.py` compares pitches in a dense mix: on a `merge` take it confirmed the pitch of 22 melody notes out of 152 (90 attacks detected), so read its counts as a relative measure.
 - On-screen text is in English only.
 - TikTok safe zones are approximations hard coded for 1080x1920.

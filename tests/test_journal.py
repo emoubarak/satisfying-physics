@@ -56,6 +56,24 @@ ok(all(x["vues"] == "2000" and x["favoris"] == "4" for x in rows), "English numb
 ok(len((TMP / "journal-releves.tsv").read_text().splitlines()) == 3, "each reading keeps its history line")
 ok("2 videos with numbers" in journal.analyse() and "no verdict" in journal.analyse(), "analysis, no verdict under 5")
 
+header = (TMP / "journal.tsv").read_text().splitlines()[0].split("\t")
+ok("views" in header and "hook" in header and "vues" not in header, "a new journal has English columns")
+french = TMP / "journal.tsv"
+french.write_text("id\tdate_post\turl\taccroche\tvues\tlikes\taxes_testes\n"
+                  "old\t2026-01-01\thttps://x/9\tKept hook\t10\t1\tmecanique.regle\n")
+ok(journal.read()[0]["vues"] == "10", "a 1.0 journal is read")
+journal.publish("v2", "https://x/4")
+text = french.read_text()
+ok("accroche" in text.splitlines()[0] and "views" not in text.splitlines()[0] and "Kept hook" in text
+   and "mecanique.regle" in text, "a 1.0 journal keeps its columns and its rows")
+french.unlink()
+journal.publish("v1", "https://x/3")
+journal.publish("v2", "https://x/2")
+rows = journal.read()
+rows[0].update(vues=2000, likes=100)
+rows[1].update(vues=2000, likes=100)
+journal.write(rows)
+
 ok(hooks.refresh() is None and not (TMP / "blocked-hooks.txt").exists(), "without sources, nothing is written")
 (TMP / "list.txt").write_text("# comment\nCan this marble survive the maze\n")
 (TMP / "watch").mkdir()
