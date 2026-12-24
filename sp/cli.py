@@ -41,7 +41,7 @@ import tempfile  # noqa: E402
 import time  # noqa: E402
 from pathlib import Path  # noqa: E402
 
-from . import config, check as controle, director as realisateur, recipe as RC, render as rendu  # noqa: E402
+from . import config, check as controle, director as realisateur, hooks, journal, recipe as RC, render as rendu  # noqa: E402
 from .audio import samples as echantillons, mix as mixage  # noqa: E402
 from .recording import Enregistrement  # noqa: E402
 
@@ -265,11 +265,16 @@ def cmd_formats(_a):
 
 
 def main(argv=None):
+    argv = sys.argv[1:] if argv is None else argv
+    hooks.refresh()
+    if argv and argv[0] in journal.COMMANDS:
+        return journal.main(argv)
     ap = argparse.ArgumentParser(
         prog="./sim", description=f"{config.PRODUCT} {config.VERSION}: satisfying physics videos (1080x1920, 60 fps, "
         f"62 to 72 s), a sound on every hit, the best take picked by a director. Work folder: {config.home()} "
         f"(change it with --workdir <folder> or SP_HOME).",
-        epilog="Example: ./sim batch --format pendulums --n 1")
+        epilog="Journal of posted videos: ./sim publish <id> <url>, ./sim stats, ./sim analyze. "
+        "Example: ./sim batch --format pendulums --n 1")
     ap.add_argument("--version", action="version", version=f"{config.PRODUCT} {config.VERSION}")
     sub = ap.add_subparsers(dest="cmd", required=True, metavar="command")
 

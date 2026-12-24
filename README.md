@@ -90,9 +90,23 @@ Some internal names are French and are part of `--fix` and `--axis`:
 
 A clip is a video id, a render folder or a video file; a segment holds one to three. Other keys: `crossfade`, `fps`, `lines`, `chapter`, `featured`, `background`, `audio` (`"mix"`), `af` (ffmpeg audio filter), and `start` on a clip.
 
+## Journal of posted videos (optional)
+
+```bash
+./sim publish <id> https://example.com/post/123   # after you posted it yourself
+./sim stats                                       # reads the numbers through your own collector
+./sim analyze                                     # which settings did better; no verdict under 5 videos per value
+```
+
+The journal is `<work folder>/journal.tsv`. The tool reads no platform and posts nothing: `stats` runs the command in `SP_STATS_COMMAND` with the post URLs and expects one JSON object per line (`url`, `views`, `likes`, `comments`, `saves`, `shares`, `followers`).
+
+`SP_HOOK_SOURCES` (files or globs, `:` separated, relative to the work folder) rebuilds `<work folder>/blocked-hooks.txt` before each command from your own lists, or from the `caption` column of TSV files.
+
 ## Tools
 
 - `.venv/bin/python tools/ergonomics.py <video.mp4>`: motion, position of the action, colour and sound density measured on any video.
+- `.venv/bin/python tools/reference.py <video.mp4>`: a sheet of frames, sound onsets and loudness of any video.
+- `.venv/bin/python tools/listen_model.py <render folder> --model <model>`: asks an audio model what it hears. Optional, needs `SP_LLM_KEY`, billed by your provider.
 - `.venv/bin/python tools/listen.py <render folder>`: checks on the final audio that each melody note is at its time and pitch.
 
 ## Tests
@@ -100,9 +114,10 @@ A clip is a video id, a render folder or a video file; a segment holds one to th
 ```bash
 .venv/bin/python tests/selftest.py        # 54 checks on the engine
 .venv/bin/python tests/selftest_compilation.py  # 5 checks on compilation edge cases
+.venv/bin/python tests/test_journal.py          # journal and hook sources
 ```
 
-They need `ffmpeg` and no network. GitHub Actions runs the same two commands (`.github/workflows/tests.yml`).
+They need `ffmpeg` and no network. GitHub Actions runs the same commands (`.github/workflows/tests.yml`).
 
 ## Design choices and trade-offs
 
