@@ -272,6 +272,17 @@ ok(abs(CP._probe(_fd / "c0.mp4")[0] - _s0) < 0.05 and abs(CP._probe(_fd / "c1.mp
    and [c.split(" ", 1)[0] for c in _i0["chapters"]][:2] == ["0:00", _i0["chapters"][1].split(" ", 1)[0]],
    f"compile: crossfade 0 keeps all {_s0:.1f} s of the segments ({_i0['duration_s']} s in the file), crossfade 1 s loses one overlap")
 
+# 29. arena: the launch pop sounds at t=0 on every rule (no silent start, ticket content#15)
+bad = 0
+for rule in ("double", "collision", "chrono", "fige"):
+    for seed in (3, 17, 42):
+        r = RC.draw('arena', seed * 7 + 1, fixed={'mecanique.regle': rule, 'duree': 30})
+        e = arena_mod.simulate(r, seed * 13 + 5)
+        trig = set(r['son'].get('declencheurs') or []) | {"apparition"}
+        first = min((x.t for x in e.events if x.type in trig), default=99)
+        bad += first > 0.4
+ok(bad == 0, f"arena: first sound <= 0.4 s on every rule/seed ({bad} late)")
+
 n_ok = sum(RESULTS)
 print(f"\n{n_ok}/{len(RESULTS)} OK")
 sys.exit(0 if n_ok == len(RESULTS) else 1)

@@ -71,10 +71,13 @@ def simulate(recipe, seed, duration=None):
     hole = 0.0 if rule == "collision" else math.radians(m["trou_deg"])
     w.rings.append(Ring(0, CX, CY, m["R"], m["ep"], rng.uniform(0, math.tau), m["omega"], hole))
     if rule == "collision":
-        _new_take(w, 1, rng, m, 0.0)
+        b = _new_take(w, 1, rng, m, 0.0)
+        w.evts.append(Event(0.0, "apparition", 0.5, b.id, b.x, b.y))  # launch pop: the sound hooks from t=0, never a silent start
     t_end = duration - m.get("fin_avant", 4.0)
     n_final = None
     active_list = [_new_take(w, 0, rng, m, 0.0)]
+    b = active_list[0]
+    w.evts.append(Event(0.0, "apparition", 0.5, b.id, b.x, b.y))
     n_id = len(w.balls)
     reload = {}
     exits, frozen_balls = 0, 0
