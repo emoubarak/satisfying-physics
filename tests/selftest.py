@@ -283,6 +283,19 @@ for rule in ("double", "collision", "chrono", "fige"):
         bad += first > 0.4
 ok(bad == 0, f"arena: first sound <= 0.4 s on every rule/seed ({bad} late)")
 
+# 30. sand finale: the stopper starts under the hook text, never over the words (content#17)
+bad = 0
+for shape in ("bouteille", "fiole"):
+    r = RC.draw('sand', 3, fixed={'mecanique.forme': shape})
+    e = sand_mod.simulate(r, 2)
+    vt = e.meta['victoire_t']
+    png = str(Path(tempfile.mkdtemp(prefix="sp-bouchon-")) / "frame.png")
+    R.frame_png(e, r, sand_mod, min(e.n_frames - 1, int((vt + 0.2) * e.fps)), png)
+    a = np.asarray(_Im.open(png).convert("RGB")).astype(int)
+    cork = np.array([200, 146, 90])          # stopper paint #c8925a
+    bad += int((np.abs(a[:400, 300:780] - cork).max(axis=2) < 40).sum())
+ok(bad == 0, f"sand: no stopper pixel over the hook band at the finale ({bad} pixels)")
+
 n_ok = sum(RESULTS)
 print(f"\n{n_ok}/{len(RESULTS)} OK")
 sys.exit(0 if n_ok == len(RESULTS) else 1)

@@ -897,10 +897,13 @@ def _final(c, d, geo, m, pal, white, black, cols, inner, txt):
     if d >= 0.15:
         u = min(1.0, (d - 0.15) / (tc - 0.15))
         bounce_hit = 0.0 if d < tc else 10 * math.exp(-(d - tc) / 0.08) * abs(math.sin((d - tc) * 30))
+        # the lid/stopper starts under the hook text (drawn at y0=250, up to 2 rows): bounded drop, never over the words
+        size_px = txt.get("taille", 64 if txt.get("style", "contour") != "etiquette" else 54)
+        hook_bottom = 250 + min(2, len(R.rows_of(txt.get("accroche", ""), 900, size_px))) * size_px * 1.18 + size_px * 0.25
         if col:
             lw = 2 * C * geo["w_open"] + 18
             y_end = yh - 22
-            y = y_end - 220 * (1 - u * u) - bounce_hit
+            y = y_end - min(220, max(30.0, y_end - hook_bottom)) * (1 - u * u) - bounce_hit
             p = _path_of([(xc - lw / 2, y), (xc + lw / 2, y), (xc + lw / 2 - 6, y + 46), (xc - lw / 2 + 6, y + 46)], True)
             c.drawPath(p, R.paint_of("#c8925a", 1.0))
             c.drawPath(p, R.paint_of("#6b4423", 0.9, stroke=3))
@@ -909,7 +912,7 @@ def _final(c, d, geo, m, pal, white, black, cols, inner, txt):
         else:
             lw = 2 * C * geo["w_open"] + 44
             y_end = yh - 30
-            y = y_end - 220 * (1 - u * u) - bounce_hit
+            y = y_end - min(220, max(30.0, y_end - hook_bottom)) * (1 - u * u) - bounce_hit
             rr_ = R.skia.RRect.MakeRectXY(R.skia.Rect.MakeXYWH(xc - lw / 2, y, lw, 30), 10, 10)
             c.drawRRect(rr_, R.paint_of(pal["accent"], 1.0))
             c.drawRRect(rr_, R.paint_of(black, 0.5, stroke=3))
