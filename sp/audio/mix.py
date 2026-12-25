@@ -287,6 +287,13 @@ def mix(enr, cfg, wav_path, lufs=-14.0):
     buf[:f0] *= np.linspace(0, 1, f0)[:, None]
     buf = _limiter(buf, ceiling_db=float(cfg.get("plafond_db", -2.0)))
     l1 = meter.integrated_loudness(buf)
+    # limiting dense peaks (pluck, hundreds of hits) lowers the loudness: restore the target under the same
+    # ceiling instead of shipping a quieter mix, so a ceiling lowered by the renderer keeps the same LUFS
+    for _ in range(3):
+        if not np.isfinite(l1) or l1 >= lufs - 0.3:
+            break
+        buf = _limiter(buf * 10 ** ((lufs - l1) / 20), ceiling_db=float(cfg.get("plafond_db", -2.0)))
+        l1 = meter.integrated_loudness(buf)
     sf.write(wav_path, buf.astype(np.float32), SR, subtype="PCM_24")
     # notes played (melody and reveal), read back by tools/listen.py on the final MP4 audio
     import json as _json

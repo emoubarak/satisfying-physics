@@ -168,13 +168,16 @@ def render_one(vid, preview=False):
     mod = RC.module(r["format"])
     t0 = time.time()
     sound = mixdown.mix(enr, r["son"], d / "audio.wav")
-    # the AAC encoder can overshoot by 2 to 3 dB on dense transients: test-encode, lower the limiter if needed
+    # the AAC encoder and the WAV itself can overshoot by several dB on dense transients (true peak): test-encode,
+    # lower the limiter until both the WAV true peak and the AAC peak are under -1 dBFS (mix() holds the loudness)
     for _ in range(3):
         peak_db = _aac_peak(d / "audio.wav")
-        if peak_db is None or peak_db <= -1.0:
+        wav_peak = checker.loudness_of(d / "audio.wav")[1]
+        worst = max([p for p in (peak_db, wav_peak) if p is not None], default=None)
+        if worst is None or worst <= -1.0:
             break
-        r["son"]["plafond_db"] = round(float(r["son"].get("plafond_db", -2.0)) - (peak_db + 1.3), 1)
-        print(f"[{vid}] AAC test encode peaks at {peak_db} dBFS: limiter ceiling lowered to {r['son']['plafond_db']} dBFS")
+        r["son"]["plafond_db"] = round(float(r["son"].get("plafond_db", -2.0)) - (worst + 1.3), 1)
+        print(f"[{vid}] test encode peaks at AAC {peak_db} / WAV {wav_peak} dBFS: limiter ceiling lowered to {r['son']['plafond_db']} dBFS")
         sound = mixdown.mix(enr, r["son"], d / "audio.wav")
         RC.save(r, d)
     print(f"[{vid}] sound: {sound['sons']} sounds, {sound['lufs']} LUFS ({time.time() - t0:.0f} s)")

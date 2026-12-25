@@ -296,6 +296,19 @@ for shape in ("bouteille", "fiole"):
     bad += int((np.abs(a[:400, 300:780] - cork).max(axis=2) < 40).sum())
 ok(bad == 0, f"sand: no stopper pixel over the hook band at the finale ({bad} pixels)")
 
+# 31. mix: loudness held at target under a lowered limiter ceiling (content#14, dense pluck hits)
+from sp import check as _check
+r = RC.draw('arena', 5, fixed={'mecanique.regle': 'collision', 'duree': 20})
+r['son']['instrument'] = 'pluck'
+r['son']['plafond_db'] = -6.0
+e = arena_mod.simulate(r, 9)
+_wav = str(Path(tempfile.mkdtemp(prefix="sp-pluck-")) / "son.wav")
+rep = mixdown.mix(e, r['son'], _wav)
+ok(abs(rep['lufs'] - (-14.0)) <= 0.5, f"mix pluck: loudness {rep['lufs']} LUFS held near -14 under a lowered ceiling")
+_wav_true = _check.loudness_of(_wav)[1]
+ok(_wav_true is not None and _wav_true <= -1.0, f"mix pluck: WAV true peak {_wav_true} dBFS under -1")
+# the AAC peak itself is guaranteed by the renderer's measured test-encode loop (cli.render_one), not a fixed ceiling
+
 n_ok = sum(RESULTS)
 print(f"\n{n_ok}/{len(RESULTS)} OK")
 sys.exit(0 if n_ok == len(RESULTS) else 1)
