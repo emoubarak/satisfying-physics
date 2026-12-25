@@ -16,6 +16,7 @@ For people who make short videos.
 ```bash
 git clone https://github.com/emoubarak/satisfying-physics.git && cd satisfying-physics
 ./installer.sh                                    # .venv with the exact versions of uv.lock
+mkdir -p ~/.local/bin
 ln -s "$PWD/satisfying-physics" ~/.local/bin/satisfying-physics
 satisfying-physics install                        # writes config.toml; there is no service
 satisfying-physics doctor
