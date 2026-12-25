@@ -7,6 +7,9 @@ description: Make vertical "satisfying" physics simulation videos (balls, merges
 
 - Is it set up: `satisfying-physics doctor --json`; `satisfying-physics config` shows the folders.
 - Formats: `satisfying-physics formats`.
+- Sand colours are their own axis, `mecanique.teintes` (`arcenciel`, `pastel`, `coucher`, `ocean`,
+  `bonbon`), drawn at random if not fixed. `style.palette` colours the background and décor only, never
+  the sand: "rainbow sand" means variant `--axis mecanique.teintes=arcenciel`, not `style.palette=arcenciel`.
 - Judge before rendering: `satisfying-physics batch --format merge --seed 7 --preview` (3 frames and the sound).
 - One video: `satisfying-physics batch --format pendulums`; a change of one setting: `variant <id> --axis K=V`,
   then `direct <new id>` and `render <new id>`. A full render takes minutes: say so first.

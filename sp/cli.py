@@ -61,7 +61,7 @@ DESCRIPTIONS = {
     "territory": "a colour war: bouncing balls paint cells of a map until one colour takes it",
     "duel": "two armed balls fight (sword, hammer, spear, axe, scythe, boomerang), health bars, KO at the end",
     "chaos": "150 to 1000 double pendulums from almost the same start fan out, then rewind exactly",
-    "sand": "coloured sand poured into a jar, glass, bottle or flask, up to the fill line",
+    "sand": "coloured sand poured into a jar, glass, bottle or flask, up to the fill line; sand colours are the format's own axis mecanique.teintes (arcenciel, pastel, coucher, ocean, bonbon), style.palette only colours the decor",
 }
 
 
