@@ -1,10 +1,61 @@
 # satisfying-physics
 
-Generates vertical "satisfying" physics simulation videos (1080x1920, 60 fps, 62 to 72 s) with a sound on every hit, for people who make short videos and want them computed from code on their own machine. No generative AI and no per-video fee.
-
 ![Two renders from this code: a pendulum wave and a number merge](docs/demo.gif)
 
 The GIF above (no sound) shows five seconds of two recordings made with `./sim batch --format pendulums --seed 7 --seeds 12 --preview` and the same for `merge`.
+
+**Make vertical "satisfying" physics videos with a sound on every hit, computed from code on your own machine: no generative AI, no per-video fee.**
+For people who make short videos.
+
+- Twelve formats, from escape rings to pendulum waves, rendered at 1080x1920, 60 fps, 62 to 72 s.
+- A director plays each recipe on several seeds without rendering and keeps the best-scoring take.
+- Every render is checked (duration, resolution, loudness, true peak, silence at the start, contact sheet).
+
+## Install
+
+```bash
+git clone https://github.com/emoubarak/satisfying-physics.git && cd satisfying-physics
+./installer.sh                                    # .venv with the exact versions of uv.lock
+ln -s "$PWD/satisfying-physics" ~/.local/bin/satisfying-physics
+satisfying-physics install                        # writes config.toml; there is no service
+satisfying-physics doctor
+```
+
+First run, without rendering the video (3 PNG frames and the sound, about 10 s on a 16-thread x86 desktop):
+
+```
+$ ./sim batch --format pendulums --n 1 --seed 7 --preview
+2026-12-25-001: pendulums, 68 s, "15 pendulums let go at once. Watch the line come back", sound pentatonique/kalimba, palette neon
+[2026-12-25-001] director: pendulums, 24 seeds per round
+  round 1: 24 seeds in 1 s, best score 52.31 (seed 7012), top scores [52.31, 50.44, 49.45, 49.17, 48.63]
+[2026-12-25-001] best take: seed 7012, score 52.31, finale at 66.1 s
+[2026-12-25-001] sound: 946 sounds, -14.2 LUFS (5 s)
+[2026-12-25-001] preview frames: ~/satisfying-physics/renders/2026-12-25-001/preview-00081.png, ...
+[2026-12-25-001] preview sound: ~/satisfying-physics/renders/2026-12-25-001/audio.wav
+```
+
+### Requirements
+
+- Linux (the only system it was run on), Python 3.12, [uv](https://github.com/astral-sh/uv) for the installer
+- `ffmpeg` and `ffprobe` with libx264
+- `libEGL.so.1`, which skia loads: present on a desktop; on a server or in a container install `libegl1` (Debian, Ubuntu) or `libglvnd-egl` (Fedora)
+- `git`, only to download the optional recorded instruments
+
+## Use
+
+`satisfying-physics <verb>` does the same as `./sim <verb>`, and adds `install`, `uninstall`, `doctor`, `config`, `status`.
+
+```bash
+./sim formats                                  # list the formats, show the work folder
+./sim batch --format pendulums --n 1 --seed 7  # draw, direct, render, check
+./sim batch --format merge --seed 7 --preview  # 3 PNG frames and the sound instead of the video
+./sim render <id>                              # render an already directed recipe
+./sim variant <id> --axis sound.melody=ode_joie # then: ./sim direct <new id> && ./sim render <new id>
+./sim compile <id1> <id2>                      # 16:9 compilation
+./sim samples download                         # optional instruments, about 150 MB
+```
+
+Videos go to `~/satisfying-physics/renders/<id>/`: `recipe.json`, `recording.pkl.gz`, `audio.wav`, `video.mp4`, `cover.png`, `caption.txt`, `contact_sheet.jpg`, `check.json`.
 
 ## Features
 
@@ -29,40 +80,6 @@ The GIF above (no sound) shows five seconds of two recordings made with `./sim b
 - A director that plays a recipe on several seeds without rendering, scores each take and keeps the best one, adjusting the mechanics when none passes.
 - A check after each render (duration, resolution, loudness, true peak, silence at the start, contact sheet) written to `check.json`.
 - Variants of a video with one or two settings changed, and 16:9 compilations of several videos.
-
-## Install
-
-### Requirements
-
-- Linux (the only system it was run on), Python 3.12, [uv](https://github.com/astral-sh/uv) for the installer
-- `ffmpeg` and `ffprobe` with libx264
-- `libEGL.so.1`, which skia loads: present on a desktop; on a server or in a container install `libegl1` (Debian, Ubuntu) or `libglvnd-egl` (Fedora)
-- `git`, only to download the optional recorded instruments
-
-### Steps
-
-```bash
-./installer.sh                                    # .venv with the exact versions of uv.lock
-ln -s "$PWD/satisfying-physics" ~/.local/bin/satisfying-physics
-satisfying-physics install                        # writes config.toml; there is no service
-satisfying-physics doctor
-```
-
-## Use
-
-`satisfying-physics <verb>` does the same as `./sim <verb>`, and adds `install`, `uninstall`, `doctor`, `config`, `status`.
-
-```bash
-./sim formats                                  # list the formats, show the work folder
-./sim batch --format pendulums --n 1 --seed 7  # draw, direct, render, check
-./sim batch --format merge --seed 7 --preview  # 3 PNG frames and the sound instead of the video
-./sim render <id>                              # render an already directed recipe
-./sim variant <id> --axis sound.melody=ode_joie # then: ./sim direct <new id> && ./sim render <new id>
-./sim compile <id1> <id2>                      # 16:9 compilation
-./sim samples download                         # optional instruments, about 150 MB
-```
-
-Videos go to `~/satisfying-physics/renders/<id>/`: `recipe.json`, `recording.pkl.gz`, `audio.wav`, `video.mp4`, `cover.png`, `caption.txt`, `contact_sheet.jpg`, `check.json`.
 
 ## Configuration
 
